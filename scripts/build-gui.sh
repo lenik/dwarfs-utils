@@ -13,7 +13,7 @@ for app in dwarfs-viewer dwarfs-archiver; do
   dir="$root/apps/$app"
   echo "==> Building $app"
   (cd "$dir" && npm install && npm run build)
-  (cd "$dir/src-tauri" && cargo build --release --target-dir "$dir/src-tauri/target")
+  (cd "$dir/src-tauri" && cargo build --release --features tauri/custom-protocol --target-dir "$dir/src-tauri/target")
 done
 
 echo "Binaries:"
