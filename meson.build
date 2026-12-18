@@ -124,6 +124,16 @@ install_data(
     install_dir: datadir / 'applications',
 )
 
+install_data(
+    [
+        'scripts/sqxz2dw',
+        'scripts/iso2dw',
+        'scripts/zip2dw',
+    ],
+    install_dir: bindir,
+    install_mode: 'rwxr-xr-x',
+)
+
 bash_files = [
     'dwarfs-fm.bash',
 ]
@@ -150,6 +160,9 @@ subdir('tests')
 
 puffs = [
     'dwarfs-fm',
+    'sqxz2dw',
+    'iso2dw',
+    'zip2dw',
 ]
 foreach puff : puffs
   man_target = custom_target(

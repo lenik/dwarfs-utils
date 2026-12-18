@@ -1,0 +1,180 @@
+#!/bin/bash
+    : ${RCSID:=$Id: - @VERSION@ @DATE@ @TIME@ - $}
+    : ${PACKAGE:=@PACKAGE@}
+    : ${PROGRAM_TITLE:=Convert SquashFS images to DwarFS}
+    : ${PROGRAM_SYNTAX:=[OPTIONS] [--] SQUASHFS...}
+
+    . shlib-import cliboot
+    option -o --out ="FILE"             "Output .dwarfs file (single input only)"
+    option -u --map-uid ="OLD[:NEW]"    "Rewrite UID"
+    option -g --map-gid ="OLD[:NEW]"    "Rewrite GID"
+    option -b --map-both ="OLD[:NEW]"   "Rewrite both UID/GID"
+    option -m --map-id ="USER"          "Map all UID/GID to USER's UID/primary GID"
+    option -f --force                   "Overwrite existing .dwarfs"
+    option -q --quiet
+    option -v --verbose
+    option -h --help
+    option    --version
+
+    opt_out=
+    map_uids=()
+    map_gids=()
+    map_both=()
+    opt_map_id=
+    opt_force=0
+    
+function setopt() {
+    case "$1" in
+        -o|--out)
+            opt_out="$2";;
+        -u|--map-uid)
+            map_uids+=("$2");;
+        -g|--map-gid)
+            map_gids+=("$2");;
+        -b|--map-both)
+            map_both+=("$2");;
+        -m|--map-id)
+            opt_map_id="$2";;
+        -f|--force)
+            opt_force=1;;
+        -h|--help)
+            help $1; exit;;
+        -q|--quiet)
+            LOGLEVEL=$((LOGLEVEL - 1));;
+        -v|--verbose)
+            LOGLEVEL=$((LOGLEVEL + 1));;
+        --version)
+            show_version; exit;;
+        *)
+            quit "invalid option: $1";;
+    esac
+}
+
+function main() {
+    if [ -n "$opt_out" ] && [ "$#" -gt 1 ]; then
+        quit "-o/--out cannot be used with multiple input files"
+    fi
+
+    local map_owner= map_group=
+    if [ -n "$opt_map_id" ]; then
+        map_owner=$( id -u "$opt_map_id" ) || quit "error get uid for user $opt_map_id"
+        map_group=$( id -g "$opt_map_id" ) || quit "error get primary gid for user $opt_map_id"
+    fi
+
+    for xz in "$@"; do
+        ro_dir="${xz%.*}"
+        dw="${opt_out:-${ro_dir}.dwarfs}"
+        
+        if [ -f "$dw" ]; then
+            if [ "$opt_force" == 1 ]; then
+                _warn "overwrite $dw"
+            else
+                _log1 "skipped to write to existing $dw"
+                continue
+            fi
+        fi
+        
+        mkdirs=()
+        
+        while true; do
+            _log1 "Mount squashfs $xz"
+            if [ ! -d "$ro_dir" ]; then
+                mkdir "$ro_dir" || quit "error mkdir $ro_dir"
+                mkdirs+=("$ro_dir")
+            fi
+            run_sudo mount -t squashfs -o loop "$xz" "$ro_dir" \
+                || break
+            
+            bind_dir=
+            if bindopts=$( bindopts ); then
+                bind_dir="${ro_dir}.map"
+                if [ ! -d "$bind_dir" ]; then
+                    mkdir "$bind_dir" || quit "error mkdir $bind_dir"
+                    mkdirs+=("$bind_dir")
+                fi
+                run_sudo mount -t auto -o "bind,$bindopts" "$ro_dir" "$bind_dir" \
+                    || break
+            fi
+            
+            mk_opts=()
+            if [ -n "$map_owner" ]; then
+                mk_opts+=(--set-owner "$map_owner" --set-group "$map_group")
+            fi
+            if [ "$opt_force" == 1 ]; then
+                mk_opts+=(-f)
+            fi
+            if [ "$LOGLEVEL" -ge 2 ]; then
+                mk_opts+=(--log-level info)
+            else
+                mk_opts+=(--log-level warn)
+            fi
+            
+            _log1 "Create dwarfs $dw"
+            run mkdwarfs -i "${bind_dir:-$ro_dir}" -o "$dw" -l 7 "${mk_opts[@]}"
+            
+            break
+        done
+        
+        if [ -n "$bind_dir" ]; then
+            run_sudo umount "$bind_dir"
+        fi
+        
+        _log1 "Unmount $ro_dir"
+        run_sudo umount "$ro_dir"
+        
+        for d in "${mkdirs[@]}"; do
+            rmdir "$d"
+        done
+    done
+}
+
+function bindopts() {
+    local idmaps=
+    for map in "${map_uids[@]}"; do
+        old="${map%%:*}"
+        if [ "$old" == "$map" ]; then
+            new="$UID"
+        else
+            new="${map#*:}"
+        fi
+        idmaps="$idmaps u:$old:$new:1"
+    done
+    for map in "${map_gids[@]}"; do
+        old="${map%%:*}"
+        if [ "$old" == "$map" ]; then
+            if [ -z "$GID" ]; then
+                GID=$( id -g ) || quit "error get primary gid"
+            fi
+            new="$GID"
+        else
+            new="${map#*:}"
+        fi
+        idmaps="$idmaps g:$old:$new:1"
+    done
+    for map in "${map_both[@]}"; do
+        old="${map%%:*}"
+        if [ "$old" == "$map" ]; then
+            new="$UID"
+        else
+            new="${map#*:}"
+        fi
+        idmaps="$idmaps b:$old:$new:1"
+    done
+    if [ -n "$idmaps" ]; then
+        echo "X-mount.idmap=${idmaps# }"
+    else
+        return 1
+    fi
+}
+
+function run() {
+    _log1 "Run $*"
+    "$@"
+}
+
+function run_sudo() {
+    _log1 "Run sudo $*"
+    sudo "$@"
+}
+
+boot "$@"

@@ -1,0 +1,67 @@
+= zip2dw(1)
+:doctype: manpage
+:manmanual: dwarfs-utils
+:mansource: dwarfs-utils {project-version}
+:man-linkstyle: blue R <>
+
+== NAME
+
+zip2dw - convert archives (zip, 7z, rar, tar, tgz, etc.) to DwarFS images
+
+== SYNOPSIS
+
+*zip2dw* [_OPTION_]... [_--_] _ARCHIVE_...
+
+== DESCRIPTION
+
+*zip2dw* extracts each archive into a temporary directory, packs the
+extracted tree into a DwarFS image with *mkdwarfs*(1), and removes the
+temporary directory.
+
+Supported archive formats include `.zip`, `.7z`, `.rar`, `.tar`, `.tgz`,
+`.tar.gz`, `.tbz2`, `.tar.bz2`, `.txz`, `.tar.xz`, `.tzst`, `.tar.zst`,
+`.cbz`, `.cbr`, `.cab`, `.arj`, `.lzh`, and other formats supported by
+*tar*(1), *unrar*(1), *7z*(1), *bsdtar*(1), or *unzip*(1).
+
+By default, compound `.tar.*` suffixes or the last extension are stripped to
+produce `<base>.dwarfs` in the same directory.
+
+== OPTIONS
+
+*-o*, *--out*=_FILE_::
+Write output to _FILE_ instead of `<base>.dwarfs`. Can only be used with a
+single input file.
+
+*-m*, *--map-id*=_USER_::
+Map all UIDs and GIDs in the resulting DwarFS image to _USER_'s UID and
+primary GID (`mkdwarfs --set-owner` / `--set-group`).
+
+*-t*, *--temp-dir*=_DIR_::
+Base directory for temporary extraction (default: `${TMPDIR:-/tmp}`).
+
+*-f*, *--force*::
+Overwrite an existing output `.dwarfs` file.
+
+*-q*, *--quiet*::
+Decrease log verbosity.
+
+*-v*, *--verbose*::
+Increase log verbosity.
+
+*-h*, *--help*::
+Show help and exit.
+
+*--version*::
+Show version and exit.
+
+== SEE ALSO
+
+*sqxz2dw*(1), *iso2dw*(1), *dwarfs-fm*(1), *mkdwarfs*(1)
+
+== AUTHORS
+
+{project-author} <{project-email}>
+
+== COPYRIGHT
+
+Copyright (C) {project-year} {project-author}. License AGPL-3.0-or-later.

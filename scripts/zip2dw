@@ -1,0 +1,154 @@
+#!/bin/bash
+    : ${RCSID:=$Id: - @VERSION@ @DATE@ @TIME@ - $}
+    : ${PACKAGE:=@PACKAGE@}
+    : ${PROGRAM_TITLE:=Convert archives (zip/7z/rar/tgz/etc.) to DwarFS}
+    : ${PROGRAM_SYNTAX:=[OPTIONS] [--] ARCHIVE...}
+
+    . shlib-import cliboot
+    option -o --out ="FILE"             "Output .dwarfs file (single input only)"
+    option -m --map-id ="USER"          "Map all UID/GID to USER's UID/primary GID"
+    option -t --temp-dir ="DIR"         "Base directory for temporary extraction"
+    option -f --force                   "Overwrite existing .dwarfs"
+    option -q --quiet
+    option -v --verbose
+    option -h --help
+    option    --version
+
+    opt_out=
+    opt_map_id=
+    opt_temp_dir="${TMPDIR:-/tmp}"
+    opt_force=0
+
+function setopt() {
+    case "$1" in
+        -o|--out)
+            opt_out="$2";;
+        -m|--map-id)
+            opt_map_id="$2";;
+        -t|--temp-dir)
+            opt_temp_dir="$2";;
+        -f|--force)
+            opt_force=1;;
+        -h|--help)
+            help $1; exit;;
+        -q|--quiet)
+            LOGLEVEL=$((LOGLEVEL - 1));;
+        -v|--verbose)
+            LOGLEVEL=$((LOGLEVEL + 1));;
+        --version)
+            show_version; exit;;
+        *)
+            quit "invalid option: $1";;
+    esac
+}
+
+function strip_archive_ext() {
+    local p="$1"
+    local low="${p,,}"
+    local ext
+    for ext in .tar.gz .tar.bz2 .tar.xz .tar.zst .tar.lz4 .tar.lzma .tar.lz .tar.z; do
+        if [[ "$low" == *"$ext" ]]; then
+            echo "${p:0:${#p}-${#ext}}"
+            return 0
+        fi
+    done
+    echo "${p%.*}"
+}
+
+function extract_archive() {
+    local arc="$1"
+    local dest="$2"
+    local low="${arc,,}"
+
+    case "$low" in
+        *.tar|*.tar.*|*.tgz|*.tbz|*.tbz2|*.txz|*.tzst|*.tlz)
+            run tar -xf "$arc" -C "$dest"
+            ;;
+        *.rar|*.cbr)
+            if command -v unrar >/dev/null 2>&1; then
+                run unrar x -o+ -inul "$arc" "$dest/"
+            else
+                run 7z x -y -o"$dest" "$arc"
+            fi
+            ;;
+        *)
+            if command -v 7z >/dev/null 2>&1; then
+                run 7z x -y -o"$dest" "$arc"
+            elif command -v bsdtar >/dev/null 2>&1; then
+                run bsdtar -xf "$arc" -C "$dest"
+            elif [[ "$low" == *.zip || "$low" == *.cbz ]] && command -v unzip >/dev/null 2>&1; then
+                run unzip -q "$arc" -d "$dest"
+            else
+                _error "no extractor available for $arc (need 7z, bsdtar, or tar)"
+                return 1
+            fi
+            ;;
+    esac
+}
+
+function main() {
+    if [ -n "$opt_out" ] && [ "$#" -gt 1 ]; then
+        quit "-o/--out cannot be used with multiple input files"
+    fi
+
+    local map_owner= map_group=
+    if [ -n "$opt_map_id" ]; then
+        map_owner=$( id -u "$opt_map_id" ) || quit "error get uid for user $opt_map_id"
+        map_group=$( id -g "$opt_map_id" ) || quit "error get primary gid for user $opt_map_id"
+    fi
+
+    for arc in "$@"; do
+        if [ ! -f "$arc" ]; then
+            _error "not a file: $arc"
+            continue
+        fi
+
+        base=$( strip_archive_ext "$arc" )
+        dw="${opt_out:-${base}.dwarfs}"
+
+        if [ -f "$dw" ]; then
+            if [ "$opt_force" == 1 ]; then
+                _warn "overwrite $dw"
+            else
+                _log1 "skipped to write to existing $dw"
+                continue
+            fi
+        fi
+
+        tmp_dir=$( mktemp -d "$opt_temp_dir/zip2dw.XXXXXX" ) \
+            || quit "error mktemp in $opt_temp_dir"
+
+        while true; do
+            _log1 "Extract $arc -> $tmp_dir"
+            extract_archive "$arc" "$tmp_dir" || break
+
+            mk_opts=()
+            if [ -n "$map_owner" ]; then
+                mk_opts+=(--set-owner "$map_owner" --set-group "$map_group")
+            fi
+            if [ "$opt_force" == 1 ]; then
+                mk_opts+=(-f)
+            fi
+            if [ "$LOGLEVEL" -ge 2 ]; then
+                mk_opts+=(--log-level info)
+            else
+                mk_opts+=(--log-level warn)
+            fi
+
+            _log1 "Create dwarfs $dw"
+            run mkdwarfs -i "$tmp_dir" -o "$dw" -l 7 "${mk_opts[@]}"
+
+            break
+        done
+
+        _log1 "Remove $tmp_dir"
+        rm -rf "$tmp_dir"
+    done
+}
+
+function run() {
+    _log1 "Run $*"
+    "$@"
+}
+
+boot "$@"

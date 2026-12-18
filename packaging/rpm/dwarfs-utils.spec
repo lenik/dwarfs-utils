@@ -46,8 +46,14 @@ meson install -C build --destdir=%{buildroot}
 
 %files
 %{_bindir}/dwarfs-fm
+%{_bindir}/sqxz2dw
+%{_bindir}/iso2dw
+%{_bindir}/zip2dw
 %{_datadir}/bash-completion/completions/dwarfs-fm
 %{_mandir}/man1/dwarfs-fm.1*
+%{_mandir}/man1/sqxz2dw.1*
+%{_mandir}/man1/iso2dw.1*
+%{_mandir}/man1/zip2dw.1*
 %{_datadir}/mime/*
 %{_datadir}/doc/dwarfs-utils/
 %changelog

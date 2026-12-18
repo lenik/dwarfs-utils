@@ -1,0 +1,71 @@
+= iso2dw(1)
+:doctype: manpage
+:manmanual: dwarfs-utils
+:mansource: dwarfs-utils {project-version}
+:man-linkstyle: blue R <>
+
+== NAME
+
+iso2dw - convert ISO images to DwarFS images
+
+== SYNOPSIS
+
+*iso2dw* [_OPTION_]... [_--_] _ISO_...
+
+== DESCRIPTION
+
+*iso2dw* loop-mounts each ISO image (ISO9660 or UDF) read-only, optionally
+applies UID/GID mapping, packs the mounted tree into a DwarFS image with
+*mkdwarfs*(1), and cleans up the mount points.
+
+By default, each input `<name>.iso` produces `<name>.dwarfs` in the same
+directory.
+
+== OPTIONS
+
+*-o*, *--out*=_FILE_::
+Write output to _FILE_ instead of `<name>.dwarfs`. Can only be used with a
+single input file.
+
+*-u*, *--map-uid*=_OLD_[:_NEW_]::
+Rewrite UID _OLD_ to _NEW_ (defaults to current `$UID`) via an idmapped bind
+mount (`X-mount.idmap`). Repeatable.
+
+*-g*, *--map-gid*=_OLD_[:_NEW_]::
+Rewrite GID _OLD_ to _NEW_ (defaults to current primary GID) via an idmapped
+bind mount. Repeatable.
+
+*-b*, *--map-both*=_OLD_[:_NEW_]::
+Rewrite both UID and GID _OLD_ to _NEW_ (defaults to current `$UID`) via an
+idmapped bind mount. Repeatable.
+
+*-m*, *--map-id*=_USER_::
+Map all UIDs and GIDs in the resulting DwarFS image to _USER_'s UID and
+primary GID (`mkdwarfs --set-owner` / `--set-group`).
+
+*-f*, *--force*::
+Overwrite an existing output `.dwarfs` file.
+
+*-q*, *--quiet*::
+Decrease log verbosity.
+
+*-v*, *--verbose*::
+Increase log verbosity.
+
+*-h*, *--help*::
+Show help and exit.
+
+*--version*::
+Show version and exit.
+
+== SEE ALSO
+
+*sqxz2dw*(1), *zip2dw*(1), *dwarfs-fm*(1), *mkdwarfs*(1)
+
+== AUTHORS
+
+{project-author} <{project-email}>
+
+== COPYRIGHT
+
+Copyright (C) {project-year} {project-author}. License AGPL-3.0-or-later.

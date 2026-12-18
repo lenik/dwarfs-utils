@@ -6,6 +6,8 @@ dwarfs-utils (0.1.1) unstable; urgency=medium
     binaries, Caja/Nemo plugins, MIME/desktop entries, and docs.
   * Auto-start RMB Archive with default <dir>.dwarfs output, progress
     dialog, and verbose mkdwarfs status.
+  * Add sqxz2dw, iso2dw, and zip2dw converter CLIs with -m/--map-id and
+    -o/--out, installed to bindir with AsciiDoc man pages.
 
  -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 18 Dec 2026 17:58:57 +0800
 

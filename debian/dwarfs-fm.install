@@ -1,5 +1,11 @@
 usr/bin/dwarfs-fm
+usr/bin/sqxz2dw
+usr/bin/iso2dw
+usr/bin/zip2dw
 usr/share/man/man1/dwarfs-fm.1
+usr/share/man/man1/sqxz2dw.1
+usr/share/man/man1/iso2dw.1
+usr/share/man/man1/zip2dw.1
 usr/share/bash-completion/completions/dwarfs-fm
 usr/share/mime/packages/dwarfs-utils.xml
 usr/share/doc/dwarfs-utils/

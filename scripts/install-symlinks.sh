@@ -37,9 +37,13 @@ link_file() {
     printf "Linked %s -> %s\n" "$dst" "$src"
 }
 
-# CLI & man page
+# CLI & man pages
 link_file "$build_root/dwarfs-fm" "$bindir/dwarfs-fm"
 link_file "$build_root/dwarfs-fm.1" "$mandir/man1/dwarfs-fm.1"
+for tool in sqxz2dw iso2dw zip2dw; do
+    link_file "$source_root/scripts/$tool" "$bindir/$tool"
+    link_file "$build_root/$tool.1" "$mandir/man1/$tool.1"
+done
 
 # GUI apps (Tauri release binaries)
 link_file "$source_root/apps/dwarfs-viewer/src-tauri/target/release/dwarfs-viewer" "$bindir/dwarfs-viewer"
