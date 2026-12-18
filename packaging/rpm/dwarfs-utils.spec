@@ -7,24 +7,26 @@
 Name:           dwarfs-utils
 Version:        %{version}
 Release:        1%{?dist}
-Summary:        File-manager helper for DwarFS images
+Summary:        File-manager helper and CLI converters for DwarFS images
 
 License:        AGPL-3.0-or-later
 URL:            https://github.com/lenik/dwarfs-utils
 Packager:       Lenik <dwarfs-utils@bodz.net>
 Source0:        %{name}-%{srcversion}.tar.xz
 
+BuildRequires:  gcc
+BuildRequires:  gcc-c++
 BuildRequires:  meson
 BuildRequires:  ninja-build
 BuildRequires:  pkgconf
 BuildRequires:  asciidoctor
+BuildRequires:  wxGTK-devel
 BuildRequires:  pkgconfig(bas-c)
 
 %description
-Desktop suite helper and plugins for DwarFS filesystem images. Ships
-dwarfs-fm, MIME/desktop data, and optional Caja/Nemo extensions. GUI
-apps (dwarfs-viewer, dwarfs-archiver) are built separately via
-scripts/build-gui.sh.
+Desktop suite for DwarFS filesystem images: native wxWidgets Viewer and
+Archiver GUIs, dwarfs-fm helper, sqxz2dw/iso2dw/zip2dw converters,
+MIME/desktop data, and optional Caja/Nemo extensions.
 
 %prep
 %setup -q -n %{name}-%{srcversion}
@@ -46,16 +48,25 @@ meson install -C build --destdir=%{buildroot}
 
 %files
 %{_bindir}/dwarfs-fm
+%{_bindir}/dwarfs-viewer
+%{_bindir}/dwarfs-archiver
 %{_bindir}/sqxz2dw
 %{_bindir}/iso2dw
 %{_bindir}/zip2dw
 %{_datadir}/bash-completion/completions/dwarfs-fm
+%{_datadir}/applications/dwarfs-viewer.desktop
+%{_datadir}/applications/dwarfs-archiver.desktop
 %{_mandir}/man1/dwarfs-fm.1*
+%{_mandir}/man1/dwarfs-viewer.1*
+%{_mandir}/man1/dwarfs-archiver.1*
 %{_mandir}/man1/sqxz2dw.1*
 %{_mandir}/man1/iso2dw.1*
 %{_mandir}/man1/zip2dw.1*
 %{_datadir}/mime/*
 %{_datadir}/doc/dwarfs-utils/
+
 %changelog
+* Fri Dec 18 2026 Lenik <dwarfs-utils@bodz.net>
+- Refactor GUI apps to native wxWidgets; install sqxz2dw/iso2dw/zip2dw.
 * Fri Nov 20 2026 Lenik <dwarfs-utils@bodz.net>
 - Desktop suite: dwarfs-fm, Viewer/Archiver desktop entries, FM plugins.

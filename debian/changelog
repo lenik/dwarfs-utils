@@ -1,3 +1,13 @@
+dwarfs-utils (0.2.0) unstable; urgency=medium
+
+  * Refactor dwarfs-viewer and dwarfs-archiver from Tauri to native
+    wxWidgets C++ apps.
+  * Add AsciiDoc man pages for dwarfs-viewer and dwarfs-archiver.
+  * Update Meson, Debian/RPM packaging, and symlink install scripts for
+    native wxWidgets build (drop Rust/Node/WebKit build dependencies).
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 18 Dec 2026 22:28:08 +0800
+
 dwarfs-utils (0.1.1) unstable; urgency=medium
 
   * Build Tauri GUI apps with tauri/custom-protocol so release binaries

@@ -1,0 +1,51 @@
+= dwarfs-viewer(1)
+:doctype: manpage
+:manmanual: dwarfs-utils
+:mansource: dwarfs-utils {project-version}
+:man-linkstyle: blue R <>
+
+== NAME
+
+dwarfs-viewer - native wxWidgets GUI viewer for DwarFS filesystem images
+
+== SYNOPSIS
+
+*dwarfs-viewer* [_OPTION_]... [_IMAGE_]
+
+== DESCRIPTION
+
+*dwarfs-viewer* is a native wxWidgets desktop application for inspecting and
+browsing DwarFS filesystem images (`.dwarfs`, `.dwfs`, `.dw`).
+
+It provides three toolbar-switched tabs:
+
+*Metadata*:: Displays JSON metadata from *dwarfsck*(1).
+
+*Content*:: FUSE-mounts the image at its sibling directory via *dwarfs*(1)
+and browses directories and files.
+
+*Integrity*:: Streams block integrity verification from
+`dwarfsck --check-integrity -v` with progress and status reporting.
+
+== OPTIONS
+
+*--tab* _TAB_, *--tab*=_TAB_::
+Select initial tab: `metadata`, `content` (or `navigator`), or `integrity`
+(or `fsck`). When `integrity` is selected with an _IMAGE_, the check starts
+automatically.
+
+*-h*, *--help*:: Show help and exit.
+
+*--version*:: Show version and exit.
+
+== SEE ALSO
+
+*dwarfs-archiver*(1), *dwarfs-fm*(1), *dwarfs*(1), *dwarfsck*(1)
+
+== AUTHORS
+
+{project-author} <{project-email}>
+
+== COPYRIGHT
+
+Copyright (C) {project-year} {project-author}. License AGPL-3.0-or-later.

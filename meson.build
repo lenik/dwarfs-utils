@@ -1,6 +1,7 @@
 project(
     'dwarfs-utils',
     'c',
+    'cpp',
     version: run_command(
         'sh',
         '-c', '''
@@ -21,6 +22,7 @@ project(
     license: 'AGPL-3.0-or-later',
     default_options: [
         'c_std=c99',
+        'cpp_std=c++17',
         'warning_level=2',
     ],
 )
@@ -76,6 +78,43 @@ dwarfs_fm_exe = executable(
 )
 
 symlink_deps = [dwarfs_fm_exe]
+
+wx_dep = dependency('wxwidgets', modules: ['std', 'core', 'base'], required: true)
+threads_dep = dependency('threads')
+
+gui_common_sources = [
+    'src/gui/process.cpp',
+    'src/paths.c',
+]
+
+dwarfs_viewer_exe = executable(
+    'dwarfs-viewer',
+    [
+        'src/gui/dwarfs-viewer.cpp',
+        'src/gui/viewer_frame.cpp',
+        'src/gui/viewer_ops.cpp',
+    ] + gui_common_sources,
+    include_directories: inc,
+    dependencies: [wx_dep, threads_dep],
+    install: true,
+    install_dir: bindir,
+)
+
+dwarfs_archiver_exe = executable(
+    'dwarfs-archiver',
+    [
+        'src/gui/dwarfs-archiver.cpp',
+        'src/gui/archiver_frame.cpp',
+        'src/gui/archiver_jobs.cpp',
+        'src/gui/progress_dialog.cpp',
+    ] + gui_common_sources,
+    include_directories: inc,
+    dependencies: [wx_dep, threads_dep],
+    install: true,
+    install_dir: bindir,
+)
+
+symlink_deps += [dwarfs_viewer_exe, dwarfs_archiver_exe]
 
 caja_ext_dir = ''
 caja_dep = dependency('libcaja-extension', required: false)
@@ -160,6 +199,8 @@ subdir('tests')
 
 puffs = [
     'dwarfs-fm',
+    'dwarfs-viewer',
+    'dwarfs-archiver',
     'sqxz2dw',
     'iso2dw',
     'zip2dw',

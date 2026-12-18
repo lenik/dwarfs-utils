@@ -45,9 +45,11 @@ for tool in sqxz2dw iso2dw zip2dw; do
     link_file "$build_root/$tool.1" "$mandir/man1/$tool.1"
 done
 
-# GUI apps (Tauri release binaries)
-link_file "$source_root/apps/dwarfs-viewer/src-tauri/target/release/dwarfs-viewer" "$bindir/dwarfs-viewer"
-link_file "$source_root/apps/dwarfs-archiver/src-tauri/target/release/dwarfs-archiver" "$bindir/dwarfs-archiver"
+# GUI apps (native wxWidgets binaries) & man pages
+link_file "$build_root/dwarfs-viewer" "$bindir/dwarfs-viewer"
+link_file "$build_root/dwarfs-viewer.1" "$mandir/man1/dwarfs-viewer.1"
+link_file "$build_root/dwarfs-archiver" "$bindir/dwarfs-archiver"
+link_file "$build_root/dwarfs-archiver.1" "$mandir/man1/dwarfs-archiver.1"
 
 # File-manager plugins
 if [ -n "$caja_ext_dir" ]; then

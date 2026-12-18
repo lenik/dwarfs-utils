@@ -42,6 +42,8 @@ paths=(
     "$bindir/dwarfs-viewer"
     "$bindir/dwarfs-archiver"
     "$mandir/man1/dwarfs-fm.1"
+    "$mandir/man1/dwarfs-viewer.1"
+    "$mandir/man1/dwarfs-archiver.1"
     "$mandir/man1/sqxz2dw.1"
     "$mandir/man1/iso2dw.1"
     "$mandir/man1/zip2dw.1"

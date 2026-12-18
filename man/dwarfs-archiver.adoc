@@ -1,0 +1,56 @@
+= dwarfs-archiver(1)
+:doctype: manpage
+:manmanual: dwarfs-utils
+:mansource: dwarfs-utils {project-version}
+:man-linkstyle: blue R <>
+
+== NAME
+
+dwarfs-archiver - native wxWidgets GUI archiver for DwarFS images
+
+== SYNOPSIS
+
+*dwarfs-archiver* [_OPTION_]... [_PATH_]...
+
+== DESCRIPTION
+
+*dwarfs-archiver* is a native wxWidgets desktop application for creating,
+extracting, and converting DwarFS filesystem images.
+
+It supports three modes:
+
+*archive*:: Create a `.dwarfs` image from a directory or file selection via
+*mkdwarfs*(1), with configurable compression level (0–9), optional UID/GID
+user mapping, live progress dialog, and optional open-in-viewer on completion.
+
+*unarchive*:: Extract a DwarFS image to a target directory via
+*dwarfsextract*(1).
+
+*convert*:: Extract another archive format (`.zip`, `.7z`, `.rar`, `.tar*`,
+`.sqfs`, `.sqxz`, `.iso`, etc.) to a temporary directory and pack it into a
+`.dwarfs` image.
+
+== OPTIONS
+
+*--mode* _MODE_, *--mode*=_MODE_::
+Select initial mode: `archive`, `unarchive`, or `convert`.
+
+*--auto-start*::
+Immediately start the job using the derived default output path and show
+the progress dialog.
+
+*-h*, *--help*:: Show help and exit.
+
+*--version*:: Show version and exit.
+
+== SEE ALSO
+
+*dwarfs-viewer*(1), *dwarfs-fm*(1), *sqxz2dw*(1), *iso2dw*(1), *zip2dw*(1), *mkdwarfs*(1)
+
+== AUTHORS
+
+{project-author} <{project-email}>
+
+== COPYRIGHT
+
+Copyright (C) {project-year} {project-author}. License AGPL-3.0-or-later.
