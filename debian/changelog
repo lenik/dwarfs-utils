@@ -4,6 +4,8 @@ dwarfs-utils (0.1.1) unstable; urgency=medium
     embed frontend assets instead of connecting to localhost devUrl.
   * Expand install-symlinks and uninstall-symlinks targets to cover GUI
     binaries, Caja/Nemo plugins, MIME/desktop entries, and docs.
+  * Auto-start RMB Archive with default <dir>.dwarfs output, progress
+    dialog, and verbose mkdwarfs status.
 
  -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 18 Dec 2026 17:58:57 +0800
 

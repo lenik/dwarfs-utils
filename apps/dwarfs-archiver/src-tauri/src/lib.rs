@@ -12,8 +12,34 @@ struct AppState {
     sources: std::sync::Mutex<Vec<String>>,
 }
 
+fn strip_ansi(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\r' {
+            continue;
+        }
+        if c == '\x1b' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                for nc in chars.by_ref() {
+                    if nc.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
 fn emit_line(app: &AppHandle, line: String) {
-    let _ = app.emit("job-line", line);
+    let clean = strip_ansi(&line);
+    if !clean.is_empty() {
+        let _ = app.emit("job-line", clean);
+    }
 }
 
 fn run_streaming(app: AppHandle, program: &str, args: Vec<String>) -> i32 {
@@ -180,7 +206,9 @@ fn start_archive(
             "-l".into(),
             compress_level.to_string(),
             "--log-level".into(),
-            "info".into(),
+            "verbose".into(),
+            "--progress".into(),
+            "simple".into(),
             "-f".into(),
         ];
         emit_line(&app, format!("mkdwarfs {}", args.join(" ")));
@@ -252,7 +280,9 @@ fn start_convert(
             "-l".into(),
             compress_level.to_string(),
             "--log-level".into(),
-            "info".into(),
+            "verbose".into(),
+            "--progress".into(),
+            "simple".into(),
             "-f".into(),
         ];
         emit_line(&app, format!("mkdwarfs {}", args.join(" ")));

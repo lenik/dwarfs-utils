@@ -125,15 +125,16 @@ static int cmd_archive(int argc, char **argv) {
     char **av;
     int i;
 
-    av = calloc((size_t)argc + 3, sizeof(char *));
+    av = calloc((size_t)argc + 5, sizeof(char *));
     if (!av) {
         return 1;
     }
     av[0] = "dwarfs-archiver";
     av[1] = "--mode";
     av[2] = "archive";
+    av[3] = "--auto-start";
     for (i = 0; i < argc; i++) {
-        av[3 + i] = argv[i];
+        av[4 + i] = argv[i];
     }
     i = spawn_detached(av) == 0 ? 0 : 1;
     free(av);
