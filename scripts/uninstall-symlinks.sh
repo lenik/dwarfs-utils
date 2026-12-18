@@ -25,7 +25,7 @@ run_priv_for() {
 unlink_file() {
     local p="$1"
     if [ -L "$p" ]; then
-        run_priv_for "$p" rm -f "$p"
+        run_priv_for "$(dirname "$p")" rm -f "$p"
         printf "Removed %s\n" "$p"
     elif [ -e "$p" ]; then
         printf "Skipped (not a symlink): %s\n" "$p"

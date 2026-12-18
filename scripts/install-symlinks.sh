@@ -33,7 +33,7 @@ link_file() {
     local dir
     dir=$(dirname "$dst")
     run_priv_for "$dir" mkdir -p "$dir"
-    run_priv_for "$dst" ln -sfn "$src" "$dst"
+    run_priv_for "$dir" ln -sfn "$src" "$dst"
     printf "Linked %s -> %s\n" "$dst" "$src"
 }
 
