@@ -16,7 +16,7 @@ run_priv_for() {
     while [ ! -e "$check" ] && [ "$check" != "/" ]; do
         check=$(dirname "$check")
     done
-    if [ "${EUID:-$(id -u)}" -eq 0 ] || [ -w "$check" ]; then
+    if [ "${EUID:-$(id -u)}" -eq 0 ] || { [ -w "$check" ] && [ -O "$check" ]; }; then
         "$@"
     else
         sudo "$@"
