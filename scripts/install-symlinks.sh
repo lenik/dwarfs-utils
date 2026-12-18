@@ -67,10 +67,14 @@ link_file "$source_root/README-zh_CN.md" "$pkgdocdir/README-zh_CN.md"
 
 # Refresh desktop/MIME caches when available
 if command -v update-mime-database >/dev/null 2>&1 && [ -d "$datadir/mime" ]; then
-    run_priv_for "$datadir/mime" update-mime-database "$datadir/mime" || true
+    mime_check="$datadir/mime"
+    [ -e "$datadir/mime/mime.cache" ] && mime_check="$datadir/mime/mime.cache"
+    run_priv_for "$mime_check" update-mime-database "$datadir/mime" || true
 fi
 if command -v update-desktop-database >/dev/null 2>&1 && [ -d "$datadir/applications" ]; then
-    run_priv_for "$datadir/applications" update-desktop-database "$datadir/applications" || true
+    desktop_check="$datadir/applications"
+    [ -e "$datadir/applications/mimeinfo.cache" ] && desktop_check="$datadir/applications/mimeinfo.cache"
+    run_priv_for "$desktop_check" update-desktop-database "$datadir/applications" || true
 fi
 
 printf "Symlinks installed under %s\n" "$prefix"
