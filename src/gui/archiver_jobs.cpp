@@ -109,11 +109,21 @@ int ArchiverFrame::execute_archive(const std::vector<std::string> &sources,
     }
 
     fs::path root = fs::absolute(sources[0], ec).parent_path();
-    std::string list_path = "/tmp/dwarfs-archiver-list-" + std::to_string(getpid()) + ".txt";
+    std::string tmpl = "/tmp/dwarfs-archiver-list-XXXXXX";
+    std::vector<char> lbuf(tmpl.begin(), tmpl.end());
+    lbuf.push_back('\0');
+    int lfd = mkstemp(lbuf.data());
+    if (lfd < 0) {
+        emit_ui_line("Failed to create temporary input list.");
+        return -1;
+    }
+    close(lfd);
+    std::string list_path(lbuf.data());
     {
         std::ofstream ofs(list_path);
         if (!ofs) {
-            emit_ui_line("Failed to create temporary input list: " + list_path);
+            emit_ui_line("Failed to open temporary input list: " + list_path);
+            fs::remove(list_path, ec);
             return -1;
         }
         for (const auto &s : sources) {

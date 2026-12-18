@@ -88,7 +88,7 @@ function extract_archive() {
 
 function main() {
     if [ -n "$opt_out" ] && [ "$#" -gt 1 ]; then
-        quit "-o/--out cannot be used with multiple input files"
+        die "-o/--out cannot be used with multiple input files"
     fi
 
     local map_owner= map_group=

@@ -103,22 +103,27 @@ int parse_mkdwarfs_progress(const std::string &line) {
 
 } // namespace
 
-ArchiverFrame::ArchiverFrame(ArchiverMode initial_mode,
-                             const std::vector<std::string> &initial_sources, bool auto_start)
+ArchiverFrame::ArchiverFrame(const ArchiverLaunchOptions &opts)
     : wxFrame(nullptr, wxID_ANY, "DwarFS Archiver", wxDefaultPosition, wxSize(900, 680)),
-      m_mode(initial_mode),
-      m_pulse_timer(this, ID_PULSE_TIMER) {
+      m_mode(opts.mode),
+      m_pulse_timer(this, ID_PULSE_TIMER),
+      m_quit_on_done(opts.quit_on_done),
+      m_exit_code_out(opts.exit_code_out) {
     build_ui();
     bind_events();
 
-    set_mode(initial_mode);
-    if (!initial_sources.empty()) {
-        m_sources = initial_sources;
+    set_mode(opts.mode);
+    m_open_viewer_cb->SetValue(opts.open_viewer);
+    if (!opts.sources.empty()) {
+        m_sources = opts.sources;
         refresh_sources_list();
-        m_output_ctrl->SetValue(wxString::FromUTF8(default_output_for(m_mode, m_sources)));
+        m_output_ctrl->SetValue(wxString::FromUTF8(
+            opts.output.empty() ? default_output_for(m_mode, m_sources) : opts.output));
+    } else if (!opts.output.empty()) {
+        m_output_ctrl->SetValue(wxString::FromUTF8(opts.output));
     }
 
-    if (auto_start && !m_sources.empty() && !m_output_ctrl->GetValue().IsEmpty()) {
+    if (opts.auto_start && !m_sources.empty() && !m_output_ctrl->GetValue().IsEmpty()) {
         CallAfter([this]() { start_job(); });
     }
 }
@@ -485,6 +490,10 @@ void ArchiverFrame::start_job() {
                 if (m_progress_dlg) {
                     m_progress_dlg->finish(rc);
                 }
+                m_last_exit_code = rc;
+                if (m_exit_code_out) {
+                    *m_exit_code_out = rc;
+                }
                 if (rc == 0) {
                     m_status_label->SetLabel("Done (exit 0)");
                     m_status_label->SetForegroundColour(wxColour(22, 130, 60));
@@ -495,6 +504,9 @@ void ArchiverFrame::start_job() {
                     SetStatusText(wxString::Format("Failed (exit %d)", rc));
                 }
                 m_status_label->Refresh();
+                if (m_quit_on_done) {
+                    Close(true);
+                }
             });
         });
 }

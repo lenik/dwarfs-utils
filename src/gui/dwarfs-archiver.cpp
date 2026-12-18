@@ -7,50 +7,79 @@
 #include "archiver_frame.hpp"
 #include "config.h"
 
+#include <bas/locale/i18n.h>
+extern "C" {
+#include <bas/proc/env.h>
+}
+
 #include <wx/app.h>
 
 #include <cstdio>
+#include <cstring>
 #include <string>
-#include <vector>
 
 class DwarfsArchiverApp : public wxApp {
   public:
     bool OnInit() override {
-        dwarfs_gui::ArchiverMode mode = dwarfs_gui::MODE_ARCHIVE;
-        bool auto_start = false;
-        std::vector<std::string> sources;
+        dwarfs_gui::ArchiverLaunchOptions opts;
+        bool end_of_opts = false;
 
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i].ToUTF8().data();
-            if (arg == "-h" || arg == "--help") {
-                std::printf("Usage: dwarfs-archiver [--mode archive|unarchive|convert] "
-                            "[--auto-start] [PATH...]\n");
-                return false;
+            if (!end_of_opts) {
+                if (arg == "--") {
+                    end_of_opts = true;
+                    continue;
+                }
+                if (arg == "--auto-start") {
+                    opts.auto_start = true;
+                    continue;
+                }
+                if (arg == "--no-open-viewer") {
+                    opts.open_viewer = false;
+                    continue;
+                }
+                if (arg == "--quit-on-done") {
+                    opts.quit_on_done = true;
+                    continue;
+                }
+                if ((arg == "-o" || arg == "--out") && i + 1 < argc) {
+                    opts.output = argv[++i].ToUTF8().data();
+                    continue;
+                }
+                if (arg.rfind("--out=", 0) == 0) {
+                    opts.output = arg.substr(6);
+                    continue;
+                }
+                if (arg == "--mode" && i + 1 < argc) {
+                    opts.mode = parse_mode(argv[++i].ToUTF8().data());
+                    continue;
+                }
+                if (arg.rfind("--mode=", 0) == 0) {
+                    opts.mode = parse_mode(arg.substr(7));
+                    continue;
+                }
+                if (!arg.empty() && arg[0] == '-') {
+                    continue;
+                }
             }
-            if (arg == "--version") {
-                std::printf("dwarfs-archiver %s\n", PROJECT_VERSION);
-                return false;
-            }
-            if (arg == "--auto-start") {
-                auto_start = true;
-                continue;
-            }
-            if (arg == "--mode" && i + 1 < argc) {
-                mode = parse_mode(argv[++i].ToUTF8().data());
-                continue;
-            }
-            if (arg.rfind("--mode=", 0) == 0) {
-                mode = parse_mode(arg.substr(7));
-                continue;
-            }
-            if (!arg.empty() && arg[0] != '-') {
-                sources.push_back(arg);
+            if (!arg.empty()) {
+                opts.sources.push_back(arg);
             }
         }
 
-        auto *frame = new dwarfs_gui::ArchiverFrame(mode, sources, auto_start);
+        opts.exit_code_out = &m_exit_code;
+        auto *frame = new dwarfs_gui::ArchiverFrame(opts);
         frame->Show(true);
         return true;
+    }
+
+    int OnRun() override {
+        int rc = wxApp::OnRun();
+        if (rc != 0) {
+            return rc;
+        }
+        return m_exit_code;
     }
 
   private:
@@ -63,6 +92,29 @@ class DwarfsArchiverApp : public wxApp {
         }
         return dwarfs_gui::MODE_ARCHIVE;
     }
+
+    int m_exit_code = 0;
 };
 
-wxIMPLEMENT_APP(DwarfsArchiverApp);
+wxIMPLEMENT_APP_NO_MAIN(DwarfsArchiverApp);
+
+int main(int argc, char **argv) {
+    init_i18n(LOCALEDIR);
+    (void)self_exe();
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--") == 0) {
+            break;
+        }
+        if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+            std::printf("Usage: dwarfs-archiver [--mode archive|unarchive|convert] "
+                        "[-o|--out PATH] [--auto-start] [--no-open-viewer] "
+                        "[--quit-on-done] [PATH...]\n");
+            return 0;
+        }
+        if (std::strcmp(argv[i], "--version") == 0) {
+            std::printf("dwarfs-archiver %s\n", PROJECT_VERSION);
+            return 0;
+        }
+    }
+    return wxEntry(argc, argv);
+}

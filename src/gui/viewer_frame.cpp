@@ -321,8 +321,8 @@ void ViewerFrame::open_image(const std::string &path, bool auto_integrity) {
         m_mount_path = sib;
     }
 
-    SetTitle(wxString::Format("DwarFS Viewer — %s",
-                              wxString::FromUTF8(fs::path(m_image).filename().string())));
+    SetTitle(wxString("DwarFS Viewer - ") +
+             wxString::FromUTF8(fs::path(m_image).filename().string()));
     SetStatusText(wxString::FromUTF8(m_image), 0);
     update_mount_ui();
 

@@ -5,6 +5,13 @@ dwarfs-utils (0.2.0) unstable; urgency=medium
   * Add AsciiDoc man pages for dwarfs-viewer and dwarfs-archiver.
   * Update Meson, Debian/RPM packaging, and symlink install scripts for
     native wxWidgets build (drop Rust/Node/WebKit build dependencies).
+  * Add PRD.md, headless Xvfb GUI E2E test suite
+    (tests/gui_e2e_test.sh), and Nemo RMB plugin integration tests
+    (tests/nemo_plugin_test.c).
+  * Fix dwarfs-viewer wxString::Format segfault on image title, fix --
+    help/--version exit code (0 without X11), fix -o multi-input exit
+    code in converter scripts, and make Nemo/Caja RMB menus mount-aware
+    with expanded archive extensions.
 
  -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 18 Dec 2026 22:28:08 +0800
 

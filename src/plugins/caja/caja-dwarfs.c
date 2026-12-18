@@ -5,6 +5,7 @@
  */
 
 #include "config.h"
+#include "paths.h"
 
 #ifndef GETTEXT_PACKAGE
 #define GETTEXT_PACKAGE TEXT_DOMAIN
@@ -15,6 +16,7 @@
 #include <libcaja-extension/caja-extension-types.h>
 #include <libcaja-extension/caja-file-info.h>
 #include <libcaja-extension/caja-menu-provider.h>
+#include <limits.h>
 #include <string.h>
 
 #define DWARFS_FM "dwarfs-fm"
@@ -30,8 +32,7 @@ typedef struct {
 static GType dwarfs_type = 0;
 
 static gboolean path_has_suffix_ci(const char *name, const char *suf) {
-    size_t n, s;
-    size_t i;
+    size_t n, s, i;
     if (!name || !suf) {
         return FALSE;
     }
@@ -48,16 +49,15 @@ static gboolean path_has_suffix_ci(const char *name, const char *suf) {
     return TRUE;
 }
 
-static gboolean is_dwarfs_image_name(const char *name) {
-    return path_has_suffix_ci(name, ".dwarfs") || path_has_suffix_ci(name, ".dwfs") ||
-           path_has_suffix_ci(name, ".dw");
-}
-
 static gboolean is_convertible_name(const char *name) {
-    static const char *const sufs[] = {".zip",  ".rar", ".7z",   ".tar", ".tgz", ".txz",
-                                       ".tbz2", ".sqfs", ".sqxz", ".squashfs", ".iso", NULL};
+    static const char *const sufs[] = {
+        ".zip",  ".rar",     ".7z",      ".tar",     ".tar.gz",  ".tar.xz",
+        ".tar.bz2", ".tar.zst", ".tgz",  ".txz",     ".tbz",     ".tbz2",
+        ".tzst", ".sqfs",    ".sqxz",    ".squashfs", ".iso",    ".cbz",
+        ".cbr",  NULL,
+    };
     int i;
-    if (is_dwarfs_image_name(name)) {
+    if (!name || is_dwarfs_image_path(name)) {
         return FALSE;
     }
     for (i = 0; sufs[i]; i++) {
@@ -103,7 +103,6 @@ static void spawn_fm(const char *cmd, GList *files) {
         g_warning("dwarfs-fm spawn failed: %s", err->message);
         g_error_free(err);
     }
-    /* Free only the path strings we allocated (index >= 2). */
     {
         guint i;
         for (i = 2; i + 1 < argv->len; i++) {
@@ -140,6 +139,8 @@ static GList *caja_dwarfs_get_file_items(CajaMenuProvider *provider, GtkWidget *
     CajaMenuItem *root;
     CajaMenu *submenu;
     gboolean any_dwarfs = FALSE;
+    gboolean any_unmounted_dwarfs = FALSE;
+    gboolean any_mounted = FALSE;
     gboolean any_dir = FALSE;
     gboolean any_convertible = FALSE;
     gboolean any_local = FALSE;
@@ -156,6 +157,7 @@ static GList *caja_dwarfs_get_file_items(CajaMenuProvider *provider, GtkWidget *
         CajaFileInfo *fi = l->data;
         char *name;
         char *scheme;
+        char *path;
 
         scheme = caja_file_info_get_uri_scheme(fi);
         if (!scheme || strcmp(scheme, "file") != 0) {
@@ -163,16 +165,30 @@ static GList *caja_dwarfs_get_file_items(CajaMenuProvider *provider, GtkWidget *
             continue;
         }
         g_free(scheme);
+        path = file_local_path(fi);
+        if (!path) {
+            continue;
+        }
         any_local = TRUE;
         name = caja_file_info_get_name(fi);
         if (caja_file_info_is_directory(fi)) {
             any_dir = TRUE;
-        } else if (name && is_dwarfs_image_name(name)) {
+            if (is_dwarfs_mount_dir(path)) {
+                any_mounted = TRUE;
+            }
+        } else if (name && is_dwarfs_image_path(name)) {
+            char sib[PATH_MAX];
             any_dwarfs = TRUE;
+            if (sibling_mount_path(path, sib, sizeof(sib)) == 0 && is_dwarfs_mount_dir(sib)) {
+                any_mounted = TRUE;
+            } else {
+                any_unmounted_dwarfs = TRUE;
+            }
         } else if (name && is_convertible_name(name)) {
             any_convertible = TRUE;
         }
         g_free(name);
+        g_free(path);
     }
 
     if (!any_local) {
@@ -192,12 +208,15 @@ static GList *caja_dwarfs_get_file_items(CajaMenuProvider *provider, GtkWidget *
         caja_menu_append_item(submenu,
                               make_item("CajaDwarfs::check", _("Check integrity"),
                                         _("Verify image integrity"), "check", files));
+    }
+
+    if (any_unmounted_dwarfs) {
         caja_menu_append_item(submenu, make_item("CajaDwarfs::mount", _("Mount"),
                                                  _("FUSE-mount at sibling directory"), "mount",
                                                  files));
     }
 
-    if (any_dwarfs || any_dir) {
+    if (any_mounted) {
         caja_menu_append_item(submenu,
                               make_item("CajaDwarfs::unmount", _("Unmount"),
                                         _("Unmount sibling/mount directory"), "unmount", files));
@@ -219,7 +238,9 @@ static GList *caja_dwarfs_get_file_items(CajaMenuProvider *provider, GtkWidget *
     return items;
 }
 
-static void menu_provider_iface_init(CajaMenuProviderIface *iface) {
+static void menu_provider_iface_init(gpointer g_iface, gpointer iface_data) {
+    CajaMenuProviderIface *iface = g_iface;
+    (void)iface_data;
     iface->get_file_items = caja_dwarfs_get_file_items;
 }
 
@@ -234,9 +255,9 @@ static void caja_dwarfs_register_type(GTypeModule *module) {
         sizeof(CajaDwarfs),
         0,
         NULL,
+        NULL,
     };
-    static const GInterfaceInfo menu_info = {(GInterfaceInitFunc)menu_provider_iface_init, NULL,
-                                             NULL};
+    static const GInterfaceInfo menu_info = {menu_provider_iface_init, NULL, NULL};
 
     dwarfs_type = g_type_module_register_type(module, G_TYPE_OBJECT, "CajaDwarfs", &info, 0);
     g_type_module_add_interface(module, dwarfs_type, CAJA_TYPE_MENU_PROVIDER, &menu_info);

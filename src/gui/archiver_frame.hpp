@@ -34,11 +34,21 @@ enum ArchiverMode {
     MODE_CONVERT = 2,
 };
 
+struct ArchiverLaunchOptions {
+    ArchiverMode mode = MODE_ARCHIVE;
+    std::vector<std::string> sources;
+    std::string output;
+    bool auto_start = false;
+    bool open_viewer = true;
+    bool quit_on_done = false;
+    int *exit_code_out = nullptr;
+};
+
 class ArchiverFrame : public wxFrame {
   public:
-    ArchiverFrame(ArchiverMode initial_mode, const std::vector<std::string> &initial_sources,
-                  bool auto_start);
+    explicit ArchiverFrame(const ArchiverLaunchOptions &opts);
     ~ArchiverFrame() override;
+    int last_exit_code() const { return m_last_exit_code; }
 
   private:
     void build_ui();
@@ -88,6 +98,9 @@ class ArchiverFrame : public wxFrame {
     wxTimer m_pulse_timer;
 
     std::vector<std::string> m_sources;
+    bool m_quit_on_done = false;
+    int m_last_exit_code = 0;
+    int *m_exit_code_out = nullptr;
     std::atomic<bool> m_alive{true};
     std::atomic<bool> m_running{false};
     std::atomic<pid_t> m_child_pid{0};

@@ -15,7 +15,7 @@
 namespace dwarfs_gui {
 
 ProgressDialog::ProgressDialog(wxWindow *parent, const std::function<void()> &on_cancel)
-    : wxDialog(parent, wxID_ANY, "DwarFS Archiver — Progress", wxDefaultPosition, wxSize(720, 480),
+    : wxDialog(parent, wxID_ANY, "DwarFS Archiver - Progress", wxDefaultPosition, wxSize(720, 480),
                wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
       m_on_cancel(on_cancel) {
     auto *sizer = new wxBoxSizer(wxVERTICAL);

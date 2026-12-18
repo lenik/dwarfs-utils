@@ -95,7 +95,7 @@ dwarfs_viewer_exe = executable(
         'src/gui/viewer_ops.cpp',
     ] + gui_common_sources,
     include_directories: inc,
-    dependencies: [wx_dep, threads_dep],
+    dependencies: [wx_dep, threads_dep, bas_c_dep],
     install: true,
     install_dir: bindir,
 )
@@ -109,7 +109,7 @@ dwarfs_archiver_exe = executable(
         'src/gui/progress_dialog.cpp',
     ] + gui_common_sources,
     include_directories: inc,
-    dependencies: [wx_dep, threads_dep],
+    dependencies: [wx_dep, threads_dep, bas_c_dep],
     install: true,
     install_dir: bindir,
 )
@@ -122,7 +122,7 @@ if caja_dep.found()
     caja_ext_dir = caja_dep.get_variable(pkgconfig: 'extensiondir')
     caja_mod = shared_module(
         'caja-dwarfs',
-        'src/plugins/caja/caja-dwarfs.c',
+        ['src/plugins/caja/caja-dwarfs.c'] + common_sources,
         include_directories: inc,
         dependencies: [caja_dep],
         c_args: bas_args,
@@ -139,7 +139,7 @@ if nemo_dep.found()
     nemo_ext_dir = nemo_dep.get_variable(pkgconfig: 'extensiondir')
     nemo_mod = shared_module(
         'nemo-dwarfs',
-        'src/plugins/nemo/nemo-dwarfs.c',
+        ['src/plugins/nemo/nemo-dwarfs.c'] + common_sources,
         include_directories: inc,
         dependencies: [nemo_dep],
         c_args: bas_args,

@@ -35,9 +35,18 @@ user mapping, live progress dialog, and optional open-in-viewer on completion.
 *--mode* _MODE_, *--mode*=_MODE_::
 Select initial mode: `archive`, `unarchive`, or `convert`.
 
+*-o*, *--out* _PATH_, *--out*=_PATH_::
+Override the default output image or extraction directory.
+
 *--auto-start*::
-Immediately start the job using the derived default output path and show
+Immediately start the job using the specified or derived output path and show
 the progress dialog.
+
+*--no-open-viewer*::
+Uncheck "Open in Viewer when done" initially.
+
+*--quit-on-done*::
+Close the window automatically after the job completes.
 
 *-h*, *--help*:: Show help and exit.
 

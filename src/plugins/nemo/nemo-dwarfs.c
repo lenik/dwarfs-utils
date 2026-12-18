@@ -5,6 +5,7 @@
  */
 
 #include "config.h"
+#include "paths.h"
 
 #ifndef GETTEXT_PACKAGE
 #define GETTEXT_PACKAGE TEXT_DOMAIN
@@ -15,6 +16,7 @@
 #include <libnemo-extension/nemo-extension-types.h>
 #include <libnemo-extension/nemo-file-info.h>
 #include <libnemo-extension/nemo-menu-provider.h>
+#include <limits.h>
 #include <string.h>
 
 #define DWARFS_FM "dwarfs-fm"
@@ -47,16 +49,15 @@ static gboolean path_has_suffix_ci(const char *name, const char *suf) {
     return TRUE;
 }
 
-static gboolean is_dwarfs_image_name(const char *name) {
-    return path_has_suffix_ci(name, ".dwarfs") || path_has_suffix_ci(name, ".dwfs") ||
-           path_has_suffix_ci(name, ".dw");
-}
-
 static gboolean is_convertible_name(const char *name) {
-    static const char *const sufs[] = {".zip",  ".rar", ".7z",   ".tar", ".tgz", ".txz",
-                                       ".tbz2", ".sqfs", ".sqxz", ".squashfs", ".iso", NULL};
+    static const char *const sufs[] = {
+        ".zip",  ".rar",     ".7z",      ".tar",     ".tar.gz",  ".tar.xz",
+        ".tar.bz2", ".tar.zst", ".tgz",  ".txz",     ".tbz",     ".tbz2",
+        ".tzst", ".sqfs",    ".sqxz",    ".squashfs", ".iso",    ".cbz",
+        ".cbr",  NULL,
+    };
     int i;
-    if (is_dwarfs_image_name(name)) {
+    if (!name || is_dwarfs_image_path(name)) {
         return FALSE;
     }
     for (i = 0; sufs[i]; i++) {
@@ -138,6 +139,8 @@ static GList *nemo_dwarfs_get_file_items(NemoMenuProvider *provider, GtkWidget *
     NemoMenuItem *root;
     NemoMenu *submenu;
     gboolean any_dwarfs = FALSE;
+    gboolean any_unmounted_dwarfs = FALSE;
+    gboolean any_mounted = FALSE;
     gboolean any_dir = FALSE;
     gboolean any_convertible = FALSE;
     gboolean any_local = FALSE;
@@ -156,14 +159,20 @@ static GList *nemo_dwarfs_get_file_items(NemoMenuProvider *provider, GtkWidget *
         char *uri;
         GFile *gf;
         char *scheme;
+        char *path;
 
         uri = nemo_file_info_get_uri(fi);
+        if (!uri) {
+            continue;
+        }
         gf = g_file_new_for_uri(uri);
         scheme = g_file_get_uri_scheme(gf);
+        path = g_file_get_path(gf);
         g_object_unref(gf);
         g_free(uri);
-        if (!scheme || strcmp(scheme, "file") != 0) {
+        if (!scheme || strcmp(scheme, "file") != 0 || !path) {
             g_free(scheme);
+            g_free(path);
             continue;
         }
         g_free(scheme);
@@ -171,12 +180,22 @@ static GList *nemo_dwarfs_get_file_items(NemoMenuProvider *provider, GtkWidget *
         name = nemo_file_info_get_name(fi);
         if (nemo_file_info_is_directory(fi)) {
             any_dir = TRUE;
-        } else if (name && is_dwarfs_image_name(name)) {
+            if (is_dwarfs_mount_dir(path)) {
+                any_mounted = TRUE;
+            }
+        } else if (name && is_dwarfs_image_path(name)) {
+            char sib[PATH_MAX];
             any_dwarfs = TRUE;
+            if (sibling_mount_path(path, sib, sizeof(sib)) == 0 && is_dwarfs_mount_dir(sib)) {
+                any_mounted = TRUE;
+            } else {
+                any_unmounted_dwarfs = TRUE;
+            }
         } else if (name && is_convertible_name(name)) {
             any_convertible = TRUE;
         }
         g_free(name);
+        g_free(path);
     }
 
     if (!any_local) {
@@ -196,12 +215,15 @@ static GList *nemo_dwarfs_get_file_items(NemoMenuProvider *provider, GtkWidget *
         nemo_menu_append_item(submenu,
                               make_item("NemoDwarfs::check", _("Check integrity"),
                                         _("Verify image integrity"), "check", files));
+    }
+
+    if (any_unmounted_dwarfs) {
         nemo_menu_append_item(submenu, make_item("NemoDwarfs::mount", _("Mount"),
                                                  _("FUSE-mount at sibling directory"), "mount",
                                                  files));
     }
 
-    if (any_dwarfs || any_dir) {
+    if (any_mounted) {
         nemo_menu_append_item(submenu,
                               make_item("NemoDwarfs::unmount", _("Unmount"),
                                         _("Unmount sibling/mount directory"), "unmount", files));
@@ -223,7 +245,9 @@ static GList *nemo_dwarfs_get_file_items(NemoMenuProvider *provider, GtkWidget *
     return items;
 }
 
-static void menu_provider_iface_init(NemoMenuProviderIface *iface) {
+static void menu_provider_iface_init(gpointer g_iface, gpointer iface_data) {
+    NemoMenuProviderIface *iface = g_iface;
+    (void)iface_data;
     iface->get_file_items = nemo_dwarfs_get_file_items;
 }
 
@@ -238,9 +262,9 @@ static void nemo_dwarfs_register_type(GTypeModule *module) {
         sizeof(NemoDwarfs),
         0,
         NULL,
+        NULL,
     };
-    static const GInterfaceInfo menu_info = {(GInterfaceInitFunc)menu_provider_iface_init, NULL,
-                                             NULL};
+    static const GInterfaceInfo menu_info = {menu_provider_iface_init, NULL, NULL};
 
     dwarfs_type = g_type_module_register_type(module, G_TYPE_OBJECT, "NemoDwarfs", &info, 0);
     g_type_module_add_interface(module, dwarfs_type, NEMO_TYPE_MENU_PROVIDER, &menu_info);
