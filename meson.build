@@ -65,7 +65,7 @@ common_sources = [
     'src/paths.c',
 ]
 
-executable(
+dwarfs_fm_exe = executable(
     'dwarfs-fm',
     ['src/dwarfs-fm.c'] + common_sources,
     include_directories: inc,
@@ -75,10 +75,13 @@ executable(
     install_dir: bindir,
 )
 
+symlink_deps = [dwarfs_fm_exe]
+
+caja_ext_dir = ''
 caja_dep = dependency('libcaja-extension', required: false)
 if caja_dep.found()
     caja_ext_dir = caja_dep.get_variable(pkgconfig: 'extensiondir')
-    shared_module(
+    caja_mod = shared_module(
         'caja-dwarfs',
         'src/plugins/caja/caja-dwarfs.c',
         include_directories: inc,
@@ -88,12 +91,14 @@ if caja_dep.found()
         install: true,
         install_dir: caja_ext_dir,
     )
+    symlink_deps += [caja_mod]
 endif
 
+nemo_ext_dir = ''
 nemo_dep = dependency('libnemo-extension', required: false)
 if nemo_dep.found()
     nemo_ext_dir = nemo_dep.get_variable(pkgconfig: 'extensiondir')
-    shared_module(
+    nemo_mod = shared_module(
         'nemo-dwarfs',
         'src/plugins/nemo/nemo-dwarfs.c',
         include_directories: inc,
@@ -103,6 +108,7 @@ if nemo_dep.found()
         install: true,
         install_dir: nemo_ext_dir,
     )
+    symlink_deps += [nemo_mod]
 endif
 
 install_data(
@@ -142,6 +148,31 @@ install_data(
 
 subdir('tests')
 
+puffs = [
+    'dwarfs-fm',
+]
+foreach puff : puffs
+  man_target = custom_target(
+    puff + '-man',
+    input: 'man' / (puff + '.adoc'),
+    output: puff + '.1',
+    command: [
+      asciidoctor,
+      '-b', 'manpage',
+      '-a', 'project-version=' + meson.project_version(),
+      '-a', 'project-year=@0@'.format(project_year),
+      '-a', 'project-author=' + project_author,
+      '-a', 'project-email=' + project_email,
+      '-o', '@OUTPUT@',
+      '@INPUT@',
+    ],
+    build_by_default: true,
+    install: true,
+    install_dir: mandir / 'man1',
+  )
+  symlink_deps += [man_target]
+endforeach
+
 run_target(
     'look',
     command: [
@@ -164,7 +195,10 @@ run_target(
         mandir,
         meson.project_build_root(),
         meson.project_source_root(),
+        caja_ext_dir,
+        nemo_ext_dir,
     ],
+    depends: symlink_deps,
 )
 
 run_target(
@@ -176,29 +210,7 @@ run_target(
         bindir,
         datadir,
         mandir,
+        caja_ext_dir,
+        nemo_ext_dir,
     ],
 )
-
-puffs = [
-    'dwarfs-fm',
-]
-foreach puff : puffs
-  custom_target(
-    puff + '-man',
-    input: 'man' / (puff + '.adoc'),
-    output: puff + '.1',
-    command: [
-      asciidoctor,
-      '-b', 'manpage',
-      '-a', 'project-version=' + meson.project_version(),
-      '-a', 'project-year=@0@'.format(project_year),
-      '-a', 'project-author=' + project_author,
-      '-a', 'project-email=' + project_email,
-      '-o', '@OUTPUT@',
-      '@INPUT@',
-    ],
-    build_by_default: true,
-    install: true,
-    install_dir: mandir / 'man1',
-  )
-endforeach
