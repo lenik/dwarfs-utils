@@ -46,6 +46,8 @@ meson compile -C build
 
 %install
 meson install -C build --destdir=%{buildroot}
+rm -rf %{buildroot}%{_libdir}/caja %{buildroot}%{_libdir}/nemo \
+       %{buildroot}/usr/lib/*/caja %{buildroot}/usr/lib/*/nemo
 
 %files
 %{_bindir}/dwarfs-fm

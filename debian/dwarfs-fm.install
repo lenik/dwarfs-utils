@@ -8,4 +8,5 @@ usr/share/man/man1/iso2dw.1
 usr/share/man/man1/zip2dw.1
 usr/share/bash-completion/completions/dwarfs-fm
 usr/share/mime/packages/dwarfs-utils.xml
+usr/share/locale/*/LC_MESSAGES/dwarfs-utils.mo
 usr/share/doc/dwarfs-utils/
