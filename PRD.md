@@ -82,7 +82,7 @@ Shared path/mount rules live in `src/paths.{h,c}` and are linked into `dwarfs-fm
   - `open PATH`: launch `dwarfs-viewer PATH` detached.
   - `check PATH`: launch `dwarfs-viewer --tab integrity PATH` detached.
   - `archive [PATH...]`: launch `dwarfs-archiver --mode archive --auto-start [PATH...]` detached.
-  - `unarchive PATH`: launch `dwarfs-archiver --mode unarchive PATH` detached.
+  - `unarchive PATH`: launch `dwarfs-archiver --mode unarchive --auto-start PATH` detached.
   - `convert PATH`: launch `dwarfs-archiver --mode convert PATH` detached.
   - `mount PATH`: validate image extension, create sibling dir if needed, spawn `dwarfs PATH SIBLING` detached; idempotent if already mounted.
   - `unmount PATH`: resolve mount dir, run `fusermount3 -u` (fallback `fusermount -u`), and remove empty mount dir on success.
@@ -90,33 +90,36 @@ Shared path/mount rules live in `src/paths.{h,c}` and are linked into `dwarfs-fm
 - **FR-FM-3**: Ship bash completion (`dwarfs-fm.bash`) and man page (`man/dwarfs-fm.adoc`).
 
 ### 4.3 Native GUI Viewer (`dwarfs-viewer`)
-- **FR-VIEW-1**: CLI interface:
-  `dwarfs-viewer [--tab metadata|content|navigator|integrity|fsck] [IMAGE]`, plus `-h/--help` and `--version`.
-- **FR-VIEW-2**: Main window provides menu bar (`File`, `View`, `Help`), toolbar (`Open`, radio tab buttons `Metadata`/`Content`/`Integrity`, `Mount`, `Unmount`, `Refresh`), 3-tab `wxNotebook`, and 2-pane status bar (image path + mount state).
-- **FR-VIEW-3 — Metadata Tab**: Runs `dwarfsck -i IMAGE -j -d version,history,metadata_summary` asynchronously off the UI thread and displays pretty-printed JSON (or ANSI-stripped error details).
-- **FR-VIEW-4 — Content Tab**: Automatically FUSE-mounts the image at its sibling directory when activated (if not already mounted), lists directory entries sorted directories-first (`Name`, `Type`, `Size`), supports double-click to descend into directories or open files with default desktop app, `Up` navigation, and `Open in FM` button.
-- **FR-VIEW-5 — Integrity Tab**: Runs `dwarfsck -i IMAGE --check-integrity -v` streaming stdout/stderr live into a monospace log view with a pulsing progress gauge, `Stop` button (`SIGTERM`), and clear green/red exit status badge. Auto-starts when launched with `--tab integrity`.
-- **FR-VIEW-6 — Clean lifecycle**: Closing the window stops any running integrity check and joins background threads without crashes or hangs.
+- **FR-VIEW-1**: Default `.dwarfs` MIME handler (`application/x-dwarfs-image` → `dwarfs-viewer.desktop`). CLI interface:
+  `dwarfs-viewer [--tab browse|content|navigator|metadata|integrity|fsck] [IMAGE]`, plus `-h/--help` and `--version`.
+- **FR-VIEW-2**: Main window provides Nemo-style menu bar (`File`, `Edit`, `View`, `Go`, `Tools`, `Help`), toolbar (`Open`, radio tab buttons `Browse`/`Metadata`/`Integrity`, `Mount`, `Unmount`, `Refresh`), 3-tab `wxNotebook` (Browse default), and 3-pane status bar (item/selection count, image path, mount state).
+- **FR-VIEW-3 — Auto-Mount / Auto-Unmount**: Opening an image automatically FUSE-mounts it at its sibling directory via `dwarfs`; closing the viewer (or switching to another image) automatically unmounts any mount created by the viewer and removes the empty mount directory.
+- **FR-VIEW-4 — Browse Tab (Nemo-grade Read-Only File Manager)**:
+  - Split `wxSplitterWindow` with lazy-loaded `wxTreeCtrl` (DirTree, toggleable via `F9`) and `wxListCtrl` (FileList) supporting **Icon** (`Ctrl+1`), **List** (`Ctrl+2`), and **Compact** (`Ctrl+3`) view modes.
+  - Navigation toolbar: Back (`Alt+Left`), Forward (`Alt+Right`), Up (`Alt+Up`), Root (`Alt+Home`), editable Location bar (`Ctrl+L`), and toggleable Search/Filter bar (`Ctrl+F`, local + recursive).
+  - Read-only Nemo feature parity: Show Hidden Files (`Ctrl+H`), Sort by Name/Size/Type/Modified + Asc/Desc + Folders First, Multi-select + Select All (`Ctrl+A`), Copy (`Ctrl+C`, `wxFileDataObject`), Copy Path (`Ctrl+Shift+C`), Extract/Copy To..., Open in System File Manager, Open in Terminal, RMB context menu, and read-only Properties dialog (`Alt+Return`). No mutating operations (no create dir, rename, delete, move, paste).
+- **FR-VIEW-5 — Metadata Tab**: Runs `dwarfsck -i IMAGE -j -d version,history,metadata_summary` asynchronously off the UI thread and displays pretty-printed JSON (or ANSI-stripped error details).
+- **FR-VIEW-6 — Integrity Tab**: Runs `dwarfsck -i IMAGE --check-integrity -v` capturing `stdout` and `stderr` separately via `libfdmux` and displaying them in distinct colors, with a pulsing progress gauge, `Stop` button (`SIGTERM`), and clear green/red exit status badge. Auto-starts when launched with `--tab integrity`.
+- **FR-VIEW-7 — Clean lifecycle**: Closing the window stops any running integrity check, joins background threads, and auto-unmounts viewer-mounted images without crashes or hangs.
 
 ### 4.4 Native GUI Archiver (`dwarfs-archiver`)
 - **FR-ARCH-1**: CLI interface:
-  `dwarfs-archiver [--mode archive|unarchive|convert] [--out|-o PATH] [--auto-start] [--no-open-viewer] [PATH...]`, plus `-h/--help` and `--version`.
+  `dwarfs-archiver [--mode archive|unarchive|convert] [--out|-o PATH] [--auto-start] [--keep-open] [--open-folder|--no-open-folder] [PATH...]`, plus `-h/--help` and `--version`.
 - **FR-ARCH-2 — Sources & Defaults**:
   - Single folder/file in Archive mode defaults output to `<path>.dwarfs` (trailing slashes stripped).
   - Multiple sources in Archive mode default output to `<common-parent>/archive.dwarfs` and use `mkdwarfs --input-list`.
-  - Unarchive mode defaults output to sibling directory (strip image suffix).
+  - Unarchive mode defaults output to sibling directory (strip image suffix) and auto-starts when launched from `dwarfs-fm unarchive`.
   - Convert mode defaults output to `<stem>.dwarfs`.
   - Explicit `-o`/`--out PATH` overrides default output.
 - **FR-ARCH-3 — Options**:
   - Compression level (`0..9`, default `7`).
   - Optional UID/GID user mapping (resolves username via `getpwnam` and passes `--set-owner`/`--set-group` to `mkdwarfs`).
-  - "Open in Viewer when done" checkbox (enabled by default; suppressed with `--no-open-viewer`).
-- **FR-ARCH-4 — Execution & Progress Dialog**:
-  - `mkdwarfs` runs with `--log-level verbose --progress simple -f`.
-  - Output lines have ANSI escape sequences stripped and stream live to both the main log panel and a non-blocking `ProgressDialog`.
-  - Progress percentages (`==> NN% done`) update the `wxGauge` deterministically; phases without percentages pulse the gauge.
-  - `Cancel` / `Cancel Job` sends `SIGTERM` to the active child process.
-  - `--auto-start` starts the job automatically once sources and output are populated (used by RMB Archive).
+  - "Open containing/extracted folder when done" checkbox (opens containing folder and selects the output archive via `org.freedesktop.FileManager1.ShowItems` / file-manager fallback, or opens the extracted folder in Unarchive mode). Does **not** spawn `dwarfs-viewer`.
+  - "Keep open after completion" checkbox (unchecked by default; when unchecked, the archiver exits automatically upon successful completion).
+- **FR-ARCH-4 — Inline Progress & `libfdmux` Colored Output Window**:
+  - No separate progress popup dialog; the main window embeds a `wxGauge` + `%` readout, **Pause/Resume** (`SIGSTOP`/`SIGCONT` on the child process group), and **Cancel** (`SIGTERM` on the child process group).
+  - Only the **last output line** is shown as clickable status text on the main window; clicking it (or **View Output...** / `Ctrl+L`) opens the full `OutputDialog`.
+  - `stdout` and `stderr` are captured separately via `libfdmux` (`fdmux_capture_fp` + `fdm_text_stream_push`) and rendered in different colors in `OutputDialog`.
 - **FR-ARCH-5 — Convert Mode**:
   - Extracts `.sqfs`/`.sqxz`/`.squashfs` (`unsquashfs`), `.tar`/`.tgz`/`.tbz`/`.tbz2`/`.txz`/`.tzst`/`.tar.*` (`tar`), `.rar`/`.cbr` (`unrar`), and `.zip`/`.7z`/`.iso`/other (`7z` or `bsdtar`) to a temporary directory, unwraps single top-level directory if present, runs `mkdwarfs`, and always cleans up the temporary directory.
 

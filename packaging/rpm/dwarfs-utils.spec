@@ -22,6 +22,7 @@ BuildRequires:  pkgconf
 BuildRequires:  asciidoctor
 BuildRequires:  wxGTK-devel
 BuildRequires:  pkgconfig(bas-c)
+BuildRequires:  pkgconfig(fdmux)
 
 %description
 Desktop suite for DwarFS filesystem images: native wxWidgets Viewer and

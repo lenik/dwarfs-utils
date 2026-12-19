@@ -35,12 +35,18 @@ class DwarfsArchiverApp : public wxApp {
                     opts.auto_start = true;
                     continue;
                 }
-                if (arg == "--no-open-viewer") {
-                    opts.open_viewer = false;
+                if (arg == "--keep-open") {
+                    opts.keep_open = true;
                     continue;
                 }
-                if (arg == "--quit-on-done") {
-                    opts.quit_on_done = true;
+                if (arg == "--open-folder") {
+                    opts.open_folder_override = true;
+                    opts.open_folder_value = true;
+                    continue;
+                }
+                if (arg == "--no-open-folder") {
+                    opts.open_folder_override = true;
+                    opts.open_folder_value = false;
                     continue;
                 }
                 if ((arg == "-o" || arg == "--out") && i + 1 < argc) {
@@ -107,8 +113,8 @@ int main(int argc, char **argv) {
         }
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
             std::printf("Usage: dwarfs-archiver [--mode archive|unarchive|convert] "
-                        "[-o|--out PATH] [--auto-start] [--no-open-viewer] "
-                        "[--quit-on-done] [PATH...]\n");
+                        "[-o|--out PATH] [--auto-start] [--keep-open] "
+                        "[--open-folder|--no-open-folder] [PATH...]\n");
             return 0;
         }
         if (std::strcmp(argv[i], "--version") == 0) {

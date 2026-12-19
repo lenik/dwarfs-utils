@@ -82,5 +82,8 @@ if command -v update-desktop-database >/dev/null 2>&1 && [ -d "$datadir/applicat
     [ -e "$datadir/applications/mimeinfo.cache" ] && desktop_check="$datadir/applications/mimeinfo.cache"
     run_priv_for "$desktop_check" update-desktop-database "$datadir/applications" || true
 fi
+if command -v xdg-mime >/dev/null 2>&1; then
+    xdg-mime default dwarfs-viewer.desktop application/x-dwarfs-image || true
+fi
 
 printf "Symlinks installed under %s\n" "$prefix"

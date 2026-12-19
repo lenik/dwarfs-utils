@@ -7,8 +7,8 @@
 #include "archiver_frame.hpp"
 
 #include "config.h"
+#include "output_dialog.hpp"
 #include "process.hpp"
-#include "progress_dialog.hpp"
 
 extern "C" {
 #include "paths.h"
@@ -19,6 +19,7 @@ extern "C" {
 #include <wx/checkbox.h>
 #include <wx/dirdlg.h>
 #include <wx/filedlg.h>
+#include <wx/gauge.h>
 #include <wx/listbox.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
@@ -52,8 +53,10 @@ enum {
     ID_CLEAR_SOURCES,
     ID_BROWSE_OUT,
     ID_START_JOB,
-    ID_SHOW_PROGRESS,
+    ID_PAUSE_JOB,
     ID_CANCEL_JOB,
+    ID_SHOW_OUTPUT,
+    ID_OPEN_FOLDER,
     ID_PULSE_TIMER,
 };
 
@@ -104,16 +107,18 @@ int parse_mkdwarfs_progress(const std::string &line) {
 } // namespace
 
 ArchiverFrame::ArchiverFrame(const ArchiverLaunchOptions &opts)
-    : wxFrame(nullptr, wxID_ANY, "DwarFS Archiver", wxDefaultPosition, wxSize(900, 680)),
+    : wxFrame(nullptr, wxID_ANY, "DwarFS Archiver", wxDefaultPosition, wxSize(780, 580)),
       m_mode(opts.mode),
       m_pulse_timer(this, ID_PULSE_TIMER),
-      m_quit_on_done(opts.quit_on_done),
+      m_open_folder_override(opts.open_folder_override),
+      m_open_folder_override_val(opts.open_folder_value),
       m_exit_code_out(opts.exit_code_out) {
     build_ui();
     bind_events();
 
+    m_keep_open_cb->SetValue(opts.keep_open);
     set_mode(opts.mode);
-    m_open_viewer_cb->SetValue(opts.open_viewer);
+
     if (!opts.sources.empty()) {
         m_sources = opts.sources;
         refresh_sources_list();
@@ -145,6 +150,8 @@ void ArchiverFrame::build_ui() {
     file_menu->Append(ID_ADD_FOLDER, "Add &Folder...\tCtrl+D");
     file_menu->Append(ID_ADD_FILES, "Add &Files...\tCtrl+O");
     file_menu->AppendSeparator();
+    file_menu->Append(ID_SHOW_OUTPUT, "View &Output Log...\tCtrl+L");
+    file_menu->AppendSeparator();
     file_menu->Append(wxID_EXIT, "E&xit\tCtrl+Q");
     menu_bar->Append(file_menu, "&File");
 
@@ -173,14 +180,15 @@ void ArchiverFrame::build_ui() {
     m_toolbar->AddTool(ID_START_JOB, "Start",
                        wxArtProvider::GetBitmap(wxART_GO_FORWARD, wxART_TOOLBAR),
                        "Start operation");
-    m_toolbar->AddTool(ID_SHOW_PROGRESS, "Progress",
-                       wxArtProvider::GetBitmap(wxART_INFORMATION, wxART_TOOLBAR),
-                       "Show progress dialog");
+    m_toolbar->AddTool(ID_SHOW_OUTPUT, "Output",
+                       wxArtProvider::GetBitmap(wxART_LIST_VIEW, wxART_TOOLBAR),
+                       "View full colored stdout/stderr log");
     m_toolbar->Realize();
 
     auto *root = new wxPanel(this);
     auto *root_sizer = new wxBoxSizer(wxVERTICAL);
 
+    // Sources
     auto *src_box = new wxStaticBoxSizer(wxVERTICAL, root, "Sources");
     auto *src_btns = new wxBoxSizer(wxHORIZONTAL);
     m_add_folder_btn = new wxButton(root, ID_ADD_FOLDER, "Add Folder...");
@@ -193,15 +201,17 @@ void ArchiverFrame::build_ui() {
     src_btns->Add(m_clear_btn, 0);
     src_box->Add(src_btns, 0, wxALL, 6);
 
-    m_sources_list = new wxListBox(root, wxID_ANY, wxDefaultPosition, wxSize(-1, 110));
-    src_box->Add(m_sources_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
-    root_sizer->Add(src_box, 0, wxEXPAND | wxALL, 8);
+    m_sources_list = new wxListBox(root, wxID_ANY, wxDefaultPosition, wxSize(-1, 130));
+    m_sources_list->SetMinSize(wxSize(-1, 130));
+    src_box->Add(m_sources_list, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+    root_sizer->Add(src_box, 1, wxEXPAND | wxALL, 8);
 
+    // Options
     auto *opt_box = new wxStaticBoxSizer(wxVERTICAL, root, "Options");
 
     auto *out_row = new wxBoxSizer(wxHORIZONTAL);
     m_output_label =
-        new wxStaticText(root, wxID_ANY, "Output image:", wxDefaultPosition, wxSize(120, -1));
+        new wxStaticText(root, wxID_ANY, "Output image:", wxDefaultPosition, wxSize(110, -1));
     m_output_ctrl = new wxTextCtrl(root, wxID_ANY);
     m_browse_out_btn = new wxButton(root, ID_BROWSE_OUT, "Browse...");
     out_row->Add(m_output_label, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 6);
@@ -216,39 +226,62 @@ void ArchiverFrame::build_ui() {
     m_map_user_label = new wxStaticText(root, wxID_ANY, "Map UID/GID user:");
     m_map_user_ctrl = new wxTextCtrl(root, wxID_ANY, "", wxDefaultPosition, wxSize(130, -1));
     m_map_user_ctrl->SetHint("optional");
-    m_open_viewer_cb = new wxCheckBox(root, wxID_ANY, "Open in Viewer when done");
-    m_open_viewer_cb->SetValue(true);
-
     params_row->Add(m_level_label, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 6);
     params_row->Add(m_level_spin, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 16);
     params_row->Add(m_map_user_label, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 6);
-    params_row->Add(m_map_user_ctrl, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 16);
-    params_row->Add(m_open_viewer_cb, 0, wxALIGN_CENTER_VERTICAL);
+    params_row->Add(m_map_user_ctrl, 0, wxALIGN_CENTER_VERTICAL);
     opt_box->Add(params_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
 
-    auto *act_row = new wxBoxSizer(wxHORIZONTAL);
-    m_start_btn = new wxButton(root, ID_START_JOB, "Start");
-    m_cancel_btn = new wxButton(root, ID_CANCEL_JOB, "Cancel");
-    m_cancel_btn->Enable(false);
-    m_progress_btn = new wxButton(root, ID_SHOW_PROGRESS, "Show Progress Dialog");
-    m_status_label = new wxStaticText(root, wxID_ANY, "Idle");
-    act_row->Add(m_start_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 6);
-    act_row->Add(m_cancel_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 6);
-    act_row->Add(m_progress_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 12);
-    act_row->Add(m_status_label, 1, wxALIGN_CENTER_VERTICAL);
-    opt_box->Add(act_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+    auto *checks_row = new wxBoxSizer(wxHORIZONTAL);
+    m_open_folder_cb = new wxCheckBox(root, wxID_ANY, "Open containing folder when done");
+    m_keep_open_cb = new wxCheckBox(root, wxID_ANY, "Keep open after completion");
+    checks_row->Add(m_open_folder_cb, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, 18);
+    checks_row->Add(m_keep_open_cb, 0, wxALIGN_CENTER_VERTICAL);
+    opt_box->Add(checks_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
 
     root_sizer->Add(opt_box, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
-    wxFont mono(9, wxFONTFAMILY_TELETYPE, wxFONTSTYLE_NORMAL, wxFONTWEIGHT_NORMAL);
-    m_log = new wxTextCtrl(root, wxID_ANY, "Progress and logs appear here.\n", wxDefaultPosition,
-                           wxDefaultSize, wxTE_MULTILINE | wxTE_READONLY | wxTE_DONTWRAP);
-    m_log->SetFont(mono);
-    root_sizer->Add(m_log, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
+    // Inline Progress & Controls
+    auto *prog_box = new wxStaticBoxSizer(wxVERTICAL, root, "Progress");
 
+    auto *bar_row = new wxBoxSizer(wxHORIZONTAL);
+    m_gauge = new wxGauge(root, wxID_ANY, 100, wxDefaultPosition, wxDefaultSize,
+                          wxGA_HORIZONTAL | wxGA_SMOOTH);
+    m_percent_label = new wxStaticText(root, wxID_ANY, "", wxDefaultPosition, wxSize(46, -1),
+                                       wxALIGN_RIGHT | wxST_NO_AUTORESIZE);
+    bar_row->Add(m_gauge, 1, wxRIGHT | wxALIGN_CENTER_VERTICAL, 8);
+    bar_row->Add(m_percent_label, 0, wxALIGN_CENTER_VERTICAL);
+    prog_box->Add(bar_row, 0, wxEXPAND | wxALL, 6);
+
+    m_last_line_label = new wxStaticText(
+        root, wxID_ANY, "Idle (click here or 'View Output...' to inspect full log)",
+        wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END | wxST_NO_AUTORESIZE);
+    m_last_line_label->SetCursor(wxCursor(wxCURSOR_HAND));
+    m_last_line_label->SetToolTip("Click to open full stdout/stderr output window");
+    prog_box->Add(m_last_line_label, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+
+    auto *ctrl_row = new wxBoxSizer(wxHORIZONTAL);
+    m_start_btn = new wxButton(root, ID_START_JOB, "Start");
+    m_pause_btn = new wxButton(root, ID_PAUSE_JOB, "Pause");
+    m_pause_btn->Enable(false);
+    m_cancel_btn = new wxButton(root, ID_CANCEL_JOB, "Cancel");
+    m_cancel_btn->Enable(false);
+    m_output_btn = new wxButton(root, ID_SHOW_OUTPUT, "View Output...");
+    m_open_folder_btn = new wxButton(root, ID_OPEN_FOLDER, "Open Folder");
+    m_open_folder_btn->Enable(false);
+
+    ctrl_row->Add(m_start_btn, 0, wxRIGHT, 6);
+    ctrl_row->Add(m_pause_btn, 0, wxRIGHT, 6);
+    ctrl_row->Add(m_cancel_btn, 0, wxRIGHT, 6);
+    ctrl_row->AddStretchSpacer(1);
+    ctrl_row->Add(m_open_folder_btn, 0, wxRIGHT, 6);
+    ctrl_row->Add(m_output_btn, 0);
+    prog_box->Add(ctrl_row, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+
+    root_sizer->Add(prog_box, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
     root->SetSizer(root_sizer);
 
-    m_progress_dlg = new ProgressDialog(this, [this]() { cancel_job(); });
+    m_output_dlg = new OutputDialog(this, "DwarFS Archiver - Output Log");
 }
 
 void ArchiverFrame::bind_events() {
@@ -258,7 +291,7 @@ void ArchiverFrame::bind_events() {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { add_folder(); }, ID_ADD_FOLDER);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { add_files(); }, ID_ADD_FILES);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { start_job(); }, ID_START_JOB);
-    Bind(wxEVT_MENU, [this](wxCommandEvent &) { show_progress_dialog(); }, ID_SHOW_PROGRESS);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { show_output_dialog(); }, ID_SHOW_OUTPUT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(true); }, wxID_EXIT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { show_about(); }, wxID_ABOUT);
 
@@ -271,14 +304,17 @@ void ArchiverFrame::bind_events() {
     });
     m_browse_out_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { browse_output(); });
     m_start_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { start_job(); });
+    m_pause_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { toggle_pause(); });
     m_cancel_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { cancel_job(); });
-    m_progress_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { show_progress_dialog(); });
+    m_output_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { show_output_dialog(); });
+    m_open_folder_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { open_output_location(); });
+    m_last_line_label->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent &) { show_output_dialog(); });
 
     Bind(
         wxEVT_TIMER,
         [this](wxTimerEvent &) {
-            if (m_running.load() && m_progress_dlg && m_progress_dlg->IsShown()) {
-                m_progress_dlg->pulse_if_indeterminate();
+            if (m_running.load() && !m_paused.load() && !m_has_percent) {
+                m_gauge->Pulse();
             }
         },
         ID_PULSE_TIMER);
@@ -299,23 +335,36 @@ void ArchiverFrame::set_mode(ArchiverMode m) {
     if (m == MODE_ARCHIVE) {
         m_toolbar->ToggleTool(ID_MODE_ARCHIVE, true);
         m_output_label->SetLabel("Output image:");
+        m_open_folder_cb->SetLabel("Open containing folder when done");
+        m_open_folder_btn->SetLabel("Open Containing Folder");
     } else if (m == MODE_UNARCHIVE) {
         m_toolbar->ToggleTool(ID_MODE_UNARCHIVE, true);
         m_output_label->SetLabel("Output folder:");
+        m_open_folder_cb->SetLabel("Open extracted folder when done");
+        m_open_folder_btn->SetLabel("Open Extracted Folder");
     } else {
         m_toolbar->ToggleTool(ID_MODE_CONVERT, true);
         m_output_label->SetLabel("Output image:");
+        m_open_folder_cb->SetLabel("Open containing folder when done");
+        m_open_folder_btn->SetLabel("Open Containing Folder");
     }
+
+    if (m_open_folder_override) {
+        m_open_folder_cb->SetValue(m_open_folder_override_val);
+    } else {
+        m_open_folder_cb->SetValue(m == MODE_UNARCHIVE);
+    }
+
     bool creating = (m == MODE_ARCHIVE || m == MODE_CONVERT);
     m_level_label->Enable(creating);
     m_level_spin->Enable(creating);
     m_map_user_label->Enable(creating);
     m_map_user_ctrl->Enable(creating);
-    m_open_viewer_cb->Enable(creating);
 
     if (!m_sources.empty()) {
         m_output_ctrl->SetValue(wxString::FromUTF8(default_output_for(m_mode, m_sources)));
     }
+    Layout();
 }
 
 void ArchiverFrame::refresh_sources_list() {
@@ -384,31 +433,48 @@ void ArchiverFrame::browse_output() {
     }
 }
 
-void ArchiverFrame::show_progress_dialog() {
-    if (m_progress_dlg) {
-        m_progress_dlg->Show();
-        m_progress_dlg->Raise();
+void ArchiverFrame::show_output_dialog() {
+    if (m_output_dlg) {
+        m_output_dlg->Show();
+        m_output_dlg->Raise();
     }
 }
 
-void ArchiverFrame::emit_ui_line(const std::string &line) {
+void ArchiverFrame::open_output_location() {
+    std::string target = m_last_output.empty()
+                             ? std::string(m_output_ctrl->GetValue().ToUTF8().data())
+                             : m_last_output;
+    if (target.empty()) {
+        return;
+    }
+    if (m_last_job_mode == MODE_UNARCHIVE) {
+        open_folder_in_file_manager(target);
+    } else {
+        reveal_in_file_manager(target);
+    }
+}
+
+void ArchiverFrame::emit_ui_line(StreamChannel channel, const std::string &line) {
     if (!m_alive.load()) {
         return;
     }
     int pct = parse_mkdwarfs_progress(line);
-    CallAfter([this, line, pct]() {
-        m_log->AppendText(wxString::FromUTF8(line + "\n"));
-        m_status_label->SetLabel(wxString::FromUTF8(line));
+    CallAfter([this, channel, line, pct]() {
+        if (m_output_dlg) {
+            m_output_dlg->append_line(channel, line);
+        }
+        m_last_line_label->SetLabel(wxString::FromUTF8(line));
         SetStatusText(wxString::FromUTF8(line));
-        if (m_progress_dlg) {
-            m_progress_dlg->append_line(line, pct);
+        if (pct >= 0) {
+            m_has_percent = true;
+            m_gauge->SetValue(pct);
+            m_percent_label->SetLabel(wxString::Format("%d%%", pct));
         }
     });
 }
 
 void ArchiverFrame::start_job() {
     if (m_running.load()) {
-        show_progress_dialog();
         return;
     }
     std::string output = m_output_ctrl->GetValue().ToUTF8().data();
@@ -444,26 +510,31 @@ void ArchiverFrame::start_job() {
     ArchiverMode job_mode = m_mode;
     std::vector<std::string> job_sources = m_sources;
     int job_level = m_level_spin->GetValue();
-    bool job_open_viewer = m_open_viewer_cb->GetValue();
 
+    m_last_output = output;
+    m_last_job_mode = job_mode;
+    m_has_percent = false;
+    m_paused.store(false);
     m_running.store(true);
-    m_start_btn->Enable(false);
-    m_cancel_btn->Enable(true);
-    m_toolbar->EnableTool(ID_START_JOB, false);
-    m_log->Clear();
-    m_status_label->SetLabel("Running...");
-    m_status_label->SetForegroundColour(wxNullColour);
-    SetStatusText("Running...");
 
-    std::string dlg_title = (job_mode == MODE_ARCHIVE)     ? "Archiving to DwarFS..."
-                            : (job_mode == MODE_UNARCHIVE) ? "Extracting DwarFS..."
-                                                           : "Converting to DwarFS...";
-    m_progress_dlg->reset(dlg_title);
-    m_progress_dlg->Show();
+    m_start_btn->Enable(false);
+    m_pause_btn->SetLabel("Pause");
+    m_pause_btn->Enable(true);
+    m_cancel_btn->Enable(true);
+    m_open_folder_btn->Enable(false);
+    m_toolbar->EnableTool(ID_START_JOB, false);
+    m_gauge->SetValue(0);
+    m_percent_label->SetLabel("");
+    m_last_line_label->SetForegroundColour(wxNullColour);
+    m_last_line_label->SetLabel("Running...");
+    SetStatusText("Running...");
+    if (m_output_dlg) {
+        m_output_dlg->clear_log();
+    }
     m_pulse_timer.Start(120);
 
     m_job_thread = std::thread(
-        [this, job_mode, job_sources, output, job_level, job_open_viewer, map_uid, map_gid]() {
+        [this, job_mode, job_sources, output, job_level, map_uid, map_gid]() {
             int rc = -1;
             if (job_mode == MODE_ARCHIVE) {
                 rc = execute_archive(job_sources, output, job_level, map_uid, map_gid);
@@ -473,40 +544,50 @@ void ArchiverFrame::start_job() {
                 rc = execute_convert(job_sources[0], output, job_level, map_uid, map_gid);
             }
 
-            if (rc == 0 && job_open_viewer &&
-                (job_mode == MODE_ARCHIVE || job_mode == MODE_CONVERT)) {
-                spawn_detached({"dwarfs-viewer", output});
-            }
-
             if (!m_alive.load()) {
                 return;
             }
-            CallAfter([this, rc]() {
+            CallAfter([this, rc, job_mode, output]() {
                 m_pulse_timer.Stop();
                 m_running.store(false);
+                m_paused.store(false);
                 m_start_btn->Enable(true);
+                m_pause_btn->SetLabel("Pause");
+                m_pause_btn->Enable(false);
                 m_cancel_btn->Enable(false);
                 m_toolbar->EnableTool(ID_START_JOB, true);
-                if (m_progress_dlg) {
-                    m_progress_dlg->finish(rc);
-                }
                 m_last_exit_code = rc;
                 if (m_exit_code_out) {
                     *m_exit_code_out = rc;
                 }
+
                 if (rc == 0) {
-                    m_status_label->SetLabel("Done (exit 0)");
-                    m_status_label->SetForegroundColour(wxColour(22, 130, 60));
+                    m_gauge->SetValue(100);
+                    m_percent_label->SetLabel("100%");
+                    m_last_line_label->SetLabel("Completed successfully (click to view output).");
+                    m_last_line_label->SetForegroundColour(wxColour(22, 130, 60));
                     SetStatusText("Done (exit 0)");
+                    m_open_folder_btn->Enable(true);
+
+                    if (m_open_folder_cb->GetValue()) {
+                        if (job_mode == MODE_UNARCHIVE) {
+                            open_folder_in_file_manager(output);
+                        } else {
+                            reveal_in_file_manager(output);
+                        }
+                    }
+
+                    if (!m_keep_open_cb->GetValue()) {
+                        Close(true);
+                        return;
+                    }
                 } else {
-                    m_status_label->SetLabel(wxString::Format("Failed (exit %d)", rc));
-                    m_status_label->SetForegroundColour(wxColour(190, 35, 35));
+                    m_last_line_label->SetLabel(
+                        wxString::Format("Failed (exit %d) - click to view output.", rc));
+                    m_last_line_label->SetForegroundColour(wxColour(190, 35, 35));
                     SetStatusText(wxString::Format("Failed (exit %d)", rc));
                 }
-                m_status_label->Refresh();
-                if (m_quit_on_done) {
-                    Close(true);
-                }
+                m_last_line_label->Refresh();
             });
         });
 }

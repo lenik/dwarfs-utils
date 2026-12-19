@@ -22,7 +22,7 @@ class DwarfsViewerApp : public wxApp {
   public:
     bool OnInit() override {
         std::string image;
-        int tab = 0;
+        int tab = 0; // Default: Content Browser (auto-mounted)
         bool end_of_opts = false;
 
         for (int i = 1; i < argc; ++i) {
@@ -56,13 +56,13 @@ class DwarfsViewerApp : public wxApp {
 
   private:
     static int parse_tab(const std::string &t) {
-        if (t == "content" || t == "navigator") {
+        if (t == "metadata") {
             return 1;
         }
         if (t == "integrity" || t == "fsck") {
             return 2;
         }
-        return 0;
+        return 0; // content / navigator / browse
     }
 };
 
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
             break;
         }
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
-            std::printf("Usage: dwarfs-viewer [--tab metadata|content|integrity] [IMAGE]\n");
+            std::printf("Usage: dwarfs-viewer [--tab content|metadata|integrity] [IMAGE]\n");
             return 0;
         }
         if (std::strcmp(argv[i], "--version") == 0) {

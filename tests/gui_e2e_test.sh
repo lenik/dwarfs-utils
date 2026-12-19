@@ -97,13 +97,13 @@ wait_for_mount() {
     return 1
 }
 
-# 2. dwarfs-archiver: Archive single folder with default <dir>.dwarfs output
-"$ARCHIVER" --mode archive --auto-start --no-open-viewer --quit-on-done "$TMP/sample_dir"
+# 2. dwarfs-archiver: Archive single folder with default <dir>.dwarfs output (auto-exits on done)
+"$ARCHIVER" --mode archive --auto-start --no-open-folder "$TMP/sample_dir"
 test -s "$TMP/sample_dir.dwarfs"
 dwarfsck -i "$TMP/sample_dir.dwarfs" --check-integrity >/dev/null
 
-# 3. dwarfs-archiver: Archive multi-file selection (--input-list) with explicit -o
-"$ARCHIVER" --mode archive -o "$TMP/multi.dwarfs" --auto-start --no-open-viewer --quit-on-done \
+# 3. dwarfs-archiver: Archive multi-file selection (--input-list) with explicit -o (auto-exits)
+"$ARCHIVER" --mode archive -o "$TMP/multi.dwarfs" --auto-start --no-open-folder \
     "$TMP/sample_dir/alpha.txt" "$TMP/sample_dir/beta.txt"
 test -s "$TMP/multi.dwarfs"
 dwarfsck -i "$TMP/multi.dwarfs" --check-integrity >/dev/null
@@ -113,14 +113,14 @@ cmp -s "$TMP/sample_dir/alpha.txt" "$TMP/multi_out/alpha.txt"
 cmp -s "$TMP/sample_dir/beta.txt" "$TMP/multi_out/beta.txt"
 test ! -e "$TMP/multi_out/sub"
 
-# 4. dwarfs-archiver: Unarchive mode
-"$ARCHIVER" --mode unarchive -o "$TMP/extracted" --auto-start --quit-on-done "$TMP/sample_dir.dwarfs"
+# 4. dwarfs-archiver: Unarchive mode (auto-starts & auto-exits)
+"$ARCHIVER" --mode unarchive -o "$TMP/extracted" --auto-start --no-open-folder "$TMP/sample_dir.dwarfs"
 cmp -s "$TMP/sample_dir/alpha.txt" "$TMP/extracted/alpha.txt"
 cmp -s "$TMP/sample_dir/sub/nested.txt" "$TMP/extracted/sub/nested.txt"
 
 # 5. dwarfs-archiver: Convert mode (.tar.gz and .zip)
 tar -czf "$TMP/sample.tar.gz" -C "$TMP" sample_dir
-"$ARCHIVER" --mode convert -o "$TMP/from_tar.dwarfs" --auto-start --no-open-viewer --quit-on-done \
+"$ARCHIVER" --mode convert -o "$TMP/from_tar.dwarfs" --auto-start --no-open-folder \
     "$TMP/sample.tar.gz"
 test -s "$TMP/from_tar.dwarfs"
 dwarfsck -i "$TMP/from_tar.dwarfs" --check-integrity >/dev/null
@@ -130,7 +130,7 @@ cmp -s "$TMP/sample_dir/sub/nested.txt" "$TMP/tar_out/sub/nested.txt"
 
 if command -v zip >/dev/null 2>&1; then
     (cd "$TMP" && zip -qr "$TMP/sample.zip" sample_dir)
-    "$ARCHIVER" --mode convert -o "$TMP/from_zip.dwarfs" --auto-start --no-open-viewer --quit-on-done \
+    "$ARCHIVER" --mode convert -o "$TMP/from_zip.dwarfs" --auto-start --no-open-folder \
         "$TMP/sample.zip"
     test -s "$TMP/from_zip.dwarfs"
     dwarfsck -i "$TMP/from_zip.dwarfs" --check-integrity >/dev/null
@@ -149,7 +149,7 @@ fi
 
 if command -v mksquashfs >/dev/null 2>&1 && command -v unsquashfs >/dev/null 2>&1; then
     mksquashfs "$TMP/sample_dir" "$TMP/sample.sqfs" -noappend -quiet >/dev/null 2>&1
-    "$ARCHIVER" --mode convert -o "$TMP/from_sqfs.dwarfs" --auto-start --no-open-viewer --quit-on-done \
+    "$ARCHIVER" --mode convert -o "$TMP/from_sqfs.dwarfs" --auto-start --no-open-folder \
         "$TMP/sample.sqfs"
     test -s "$TMP/from_sqfs.dwarfs"
     dwarfsck -i "$TMP/from_sqfs.dwarfs" --check-integrity >/dev/null
@@ -160,39 +160,40 @@ if command -v mksquashfs >/dev/null 2>&1 && command -v unsquashfs >/dev/null 2>&
     fi
 fi
 
-# 6. Interactive GUI E2E: Archiver auto-start spawns Viewer when done
+# 6. Interactive GUI E2E: Archiver with --keep-open stays open after completion
 if command -v xdotool >/dev/null 2>&1; then
-    "$ARCHIVER" --mode archive --auto-start -o "$TMP/open_viewer.dwarfs" "$TMP/sample_dir" &
+    "$ARCHIVER" --mode archive --auto-start --no-open-folder --keep-open \
+        -o "$TMP/keep_open.dwarfs" "$TMP/sample_dir" &
     arch_pid=$!
     wait_for_window "DwarFS Archiver"
-    wait_for_window "DwarFS Viewer - open_viewer.dwarfs" 80
-    # Close spawned viewer and archiver cleanly
-    wid=$(xdotool search --onlyvisible --name "DwarFS Viewer - open_viewer.dwarfs" 2>/dev/null | awk 'NR==1{print}' || true)
-    if [ -n "$wid" ]; then
-        xdotool windowfocus --sync "$wid" 2>/dev/null || true
-        xdotool key ctrl+q 2>/dev/null || true
+    for _ in $(seq 1 40); do
+        if [ -s "$TMP/keep_open.dwarfs" ]; then
+            break
+        fi
+        sleep 0.15
+    done
+    test -s "$TMP/keep_open.dwarfs"
+    sleep 0.4
+    if ! kill -0 "$arch_pid" 2>/dev/null; then
+        echo "Archiver exited even though --keep-open was passed" >&2
+        exit 1
     fi
-    sleep 0.3
-    pkill -f "dwarfs-viewer.*open_viewer.dwarfs" 2>/dev/null || true
     kill "$arch_pid" 2>/dev/null || true
     wait "$arch_pid" 2>/dev/null || true
 
-    # 7. Interactive GUI E2E: dwarfs-viewer across Metadata, Content (FUSE mount), and Integrity tabs
+    # 7. Interactive GUI E2E: dwarfs-viewer auto-mounts on open, switches Icon/List/Compact,
+    #    and auto-unmounts on exit
     cp "$TMP/sample_dir.dwarfs" "$TMP/view_img.dwarfs"
     "$VIEWER" "$TMP/view_img.dwarfs" &
     view_pid=$!
     wait_for_window "DwarFS Viewer - view_img.dwarfs"
-    sleep 0.5
 
     if command -v dwarfs >/dev/null 2>&1 && [ -c /dev/fuse ] && [ -r /dev/fuse ] && [ -w /dev/fuse ]; then
-        wid=$(xdotool search --onlyvisible --name "DwarFS Viewer - view_img.dwarfs" | awk 'NR==1{print}')
-        xdotool windowfocus --sync "$wid" 2>/dev/null || true
-        xdotool key ctrl+2
         if wait_for_mount "$TMP/view_img" 40; then
             cmp -s "$TMP/sample_dir/alpha.txt" "$TMP/view_img/alpha.txt"
             cmp -s "$TMP/sample_dir/sub/nested.txt" "$TMP/view_img/sub/nested.txt"
         else
-            echo "FUSE mount did not appear when switching to Content tab" >&2
+            echo "FUSE mount did not auto-mount when opening dwarfs-viewer" >&2
             kill "$view_pid" 2>/dev/null || true
             wait "$view_pid" 2>/dev/null || true
             exit 1
@@ -201,10 +202,15 @@ if command -v xdotool >/dev/null 2>&1; then
 
     wid=$(xdotool search --onlyvisible --name "DwarFS Viewer - view_img.dwarfs" | awk 'NR==1{print}')
     xdotool windowfocus --sync "$wid" 2>/dev/null || true
+    # Exercise Icon (Ctrl+1), List (Ctrl+2), Compact (Ctrl+3), and Quit (Ctrl+Q)
+    xdotool key ctrl+1
+    sleep 0.15
+    xdotool key ctrl+2
+    sleep 0.15
     xdotool key ctrl+3
-    sleep 0.3
+    sleep 0.15
     xdotool key ctrl+q
-    for _ in $(seq 1 20); do
+    for _ in $(seq 1 30); do
         if ! kill -0 "$view_pid" 2>/dev/null; then
             break
         fi
@@ -215,18 +221,30 @@ if command -v xdotool >/dev/null 2>&1; then
     fi
     wait "$view_pid" 2>/dev/null || true
 
-    # Unmount sibling dir via dwarfs-fm
+    # Verify auto-unmount happened on exit
     if grep -q " $TMP/view_img " /proc/mounts 2>/dev/null; then
-        "$FM" unmount "$TMP/view_img.dwarfs"
-        test ! -d "$TMP/view_img"
+        echo "dwarfs-viewer did not auto-unmount $TMP/view_img on exit" >&2
+        exit 1
     fi
+    test ! -d "$TMP/view_img"
 
     # 8. dwarfs-viewer launched directly with --tab integrity
     "$VIEWER" --tab integrity "$TMP/view_img.dwarfs" &
     int_pid=$!
     wait_for_window "DwarFS Viewer - view_img.dwarfs"
     sleep 0.8
-    kill "$int_pid" 2>/dev/null || true
+    wid=$(xdotool search --onlyvisible --name "DwarFS Viewer - view_img.dwarfs" | awk 'NR==1{print}')
+    xdotool windowfocus --sync "$wid" 2>/dev/null || true
+    xdotool key ctrl+q
+    for _ in $(seq 1 20); do
+        if ! kill -0 "$int_pid" 2>/dev/null; then
+            break
+        fi
+        sleep 0.1
+    done
+    if kill -0 "$int_pid" 2>/dev/null; then
+        kill "$int_pid" 2>/dev/null || true
+    fi
     wait "$int_pid" 2>/dev/null || true
 fi
 

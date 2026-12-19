@@ -17,14 +17,21 @@ dwarfs-archiver - native wxWidgets GUI archiver for DwarFS images
 *dwarfs-archiver* is a native wxWidgets desktop application for creating,
 extracting, and converting DwarFS filesystem images.
 
-It supports three modes:
+It supports three modes, with inline progress reporting (percentage bar,
+Pause/Resume, and Cancel controls), a clickable last-line status bar, and a
+pop-out colored output log window powered by *libfdmux* that distinguishes
+`stdout` and `stderr` in different colors:
 
 *archive*:: Create a `.dwarfs` image from a directory or file selection via
-*mkdwarfs*(1), with configurable compression level (0–9), optional UID/GID
-user mapping, live progress dialog, and optional open-in-viewer on completion.
+*mkdwarfs*(1), with configurable compression level (0–9) and optional UID/GID
+user mapping. On completion, *dwarfs-archiver* can open the containing folder
+in the system file manager (highlighting the created file) and exits
+automatically unless *Keep open after completion* is checked.
 
 *unarchive*:: Extract a DwarFS image to a target directory via
-*dwarfsextract*(1).
+*dwarfsextract*(1). On completion, opens the extracted directory in the system
+file manager and exits automatically unless *Keep open after completion* is
+checked.
 
 *convert*:: Extract another archive format (`.zip`, `.7z`, `.rar`, `.tar*`,
 `.sqfs`, `.sqxz`, `.iso`, etc.) to a temporary directory and pack it into a
@@ -39,14 +46,16 @@ Select initial mode: `archive`, `unarchive`, or `convert`.
 Override the default output image or extraction directory.
 
 *--auto-start*::
-Immediately start the job using the specified or derived output path and show
-the progress dialog.
+Immediately start the job using the specified or derived output path.
 
-*--no-open-viewer*::
-Uncheck "Open in Viewer when done" initially.
+*--keep-open*::
+Check "Keep open after completion" so the window stays open after finishing.
 
-*--quit-on-done*::
-Close the window automatically after the job completes.
+*--open-folder*::
+Check "Open containing/extracted folder when done".
+
+*--no-open-folder*::
+Uncheck "Open containing/extracted folder when done".
 
 *-h*, *--help*:: Show help and exit.
 

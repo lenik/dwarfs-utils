@@ -8,11 +8,13 @@
 
 #include "process.hpp"
 
+#include <wx/button.h>
+#include <wx/stattext.h>
+
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <signal.h>
 #include <unistd.h>
 
 namespace fs = std::filesystem;
@@ -95,9 +97,10 @@ int ArchiverFrame::run_mkdwarfs(const std::string &input_dir, const std::string 
     args.push_back("simple");
     args.push_back("-f");
 
-    emit_ui_line("$ " + join_argv(args));
-    return run_streaming(
-        args, [this](const std::string &l) { emit_ui_line(l); }, &m_child_pid);
+    emit_ui_line(StreamChannel::Info, "$ " + join_argv(args));
+    return run_streaming_muxed(
+        args, [this](StreamChannel ch, const std::string &l) { emit_ui_line(ch, l); },
+        &m_child_pgid);
 }
 
 int ArchiverFrame::execute_archive(const std::vector<std::string> &sources,
@@ -114,7 +117,7 @@ int ArchiverFrame::execute_archive(const std::vector<std::string> &sources,
     lbuf.push_back('\0');
     int lfd = mkstemp(lbuf.data());
     if (lfd < 0) {
-        emit_ui_line("Failed to create temporary input list.");
+        emit_ui_line(StreamChannel::Stderr, "Failed to create temporary input list.");
         return -1;
     }
     close(lfd);
@@ -122,7 +125,8 @@ int ArchiverFrame::execute_archive(const std::vector<std::string> &sources,
     {
         std::ofstream ofs(list_path);
         if (!ofs) {
-            emit_ui_line("Failed to open temporary input list: " + list_path);
+            emit_ui_line(StreamChannel::Stderr,
+                         "Failed to open temporary input list: " + list_path);
             fs::remove(list_path, ec);
             return -1;
         }
@@ -130,7 +134,8 @@ int ArchiverFrame::execute_archive(const std::vector<std::string> &sources,
             fs::path abs_p = fs::absolute(s, ec);
             fs::path rel_p = fs::relative(abs_p, root, ec);
             if (ec || rel_p.empty() || rel_p.string().rfind("..", 0) == 0) {
-                emit_ui_line("All selected files must share a common parent folder.");
+                emit_ui_line(StreamChannel::Stderr,
+                             "All selected files must share a common parent folder.");
                 fs::remove(list_path, ec);
                 return -1;
             }
@@ -146,9 +151,10 @@ int ArchiverFrame::execute_unarchive(const std::string &image, const std::string
     std::error_code ec;
     fs::create_directories(output_dir, ec);
     std::vector<std::string> args = {"dwarfsextract", "-i", image, "-o", output_dir};
-    emit_ui_line("$ " + join_argv(args));
-    return run_streaming(
-        args, [this](const std::string &l) { emit_ui_line(l); }, &m_child_pid);
+    emit_ui_line(StreamChannel::Info, "$ " + join_argv(args));
+    return run_streaming_muxed(
+        args, [this](StreamChannel ch, const std::string &l) { emit_ui_line(ch, l); },
+        &m_child_pgid);
 }
 
 int ArchiverFrame::execute_convert(const std::string &archive, const std::string &output,
@@ -159,7 +165,7 @@ int ArchiverFrame::execute_convert(const std::string &archive, const std::string
     buf.push_back('\0');
     char *made = mkdtemp(buf.data());
     if (!made) {
-        emit_ui_line("Failed to create temporary directory.");
+        emit_ui_line(StreamChannel::Stderr, "Failed to create temporary directory.");
         return -1;
     }
     fs::path tmp_dir(made);
@@ -182,15 +188,17 @@ int ArchiverFrame::execute_convert(const std::string &archive, const std::string
     } else if (command_exists("bsdtar")) {
         ext_args = {"bsdtar", "-xf", archive, "-C", tmp_dir.string()};
     } else {
-        emit_ui_line("No extractor found (install 7z, tar, unrar, or unsquashfs).");
+        emit_ui_line(StreamChannel::Stderr,
+                     "No extractor found (install 7z, tar, unrar, or unsquashfs).");
         std::error_code ec;
         fs::remove_all(tmp_dir, ec);
         return -1;
     }
 
-    emit_ui_line("$ " + join_argv(ext_args));
-    int rc = run_streaming(
-        ext_args, [this](const std::string &l) { emit_ui_line(l); }, &m_child_pid);
+    emit_ui_line(StreamChannel::Info, "$ " + join_argv(ext_args));
+    int rc = run_streaming_muxed(
+        ext_args, [this](StreamChannel ch, const std::string &l) { emit_ui_line(ch, l); },
+        &m_child_pgid);
     if (rc != 0) {
         std::error_code ec;
         fs::remove_all(tmp_dir, ec);
@@ -212,11 +220,31 @@ int ArchiverFrame::execute_convert(const std::string &archive, const std::string
     return rc;
 }
 
-void ArchiverFrame::cancel_job() {
-    pid_t pid = m_child_pid.load();
-    if (pid > 0) {
-        kill(pid, SIGTERM);
+void ArchiverFrame::toggle_pause() {
+    if (!m_running.load()) {
+        return;
     }
+    pid_t pgid = m_child_pgid.load();
+    if (pgid <= 0) {
+        return;
+    }
+    if (!m_paused.load()) {
+        pause_process_group(pgid);
+        m_paused.store(true);
+        m_pause_btn->SetLabel("Resume");
+        m_last_line_label->SetLabel("Paused (click Resume to continue)");
+        SetStatusText("Paused");
+    } else {
+        resume_process_group(pgid);
+        m_paused.store(false);
+        m_pause_btn->SetLabel("Pause");
+        m_last_line_label->SetLabel("Resumed...");
+        SetStatusText("Running...");
+    }
+}
+
+void ArchiverFrame::cancel_job() {
+    cancel_process_group(m_child_pgid.load());
 }
 
 } // namespace dwarfs_gui

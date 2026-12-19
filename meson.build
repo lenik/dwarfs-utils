@@ -81,6 +81,7 @@ symlink_deps = [dwarfs_fm_exe]
 
 wx_dep = dependency('wxwidgets', modules: ['std', 'core', 'base'], required: true)
 threads_dep = dependency('threads')
+fdmux_dep = dependency('fdmux', required: true)
 
 gui_common_sources = [
     'src/gui/process.cpp',
@@ -92,10 +93,12 @@ dwarfs_viewer_exe = executable(
     [
         'src/gui/dwarfs-viewer.cpp',
         'src/gui/viewer_frame.cpp',
+        'src/gui/viewer_nav.cpp',
         'src/gui/viewer_ops.cpp',
+        'src/gui/properties_dialog.cpp',
     ] + gui_common_sources,
     include_directories: inc,
-    dependencies: [wx_dep, threads_dep, bas_c_dep],
+    dependencies: [wx_dep, threads_dep, bas_c_dep, fdmux_dep],
     install: true,
     install_dir: bindir,
 )
@@ -106,10 +109,10 @@ dwarfs_archiver_exe = executable(
         'src/gui/dwarfs-archiver.cpp',
         'src/gui/archiver_frame.cpp',
         'src/gui/archiver_jobs.cpp',
-        'src/gui/progress_dialog.cpp',
+        'src/gui/output_dialog.cpp',
     ] + gui_common_sources,
     include_directories: inc,
-    dependencies: [wx_dep, threads_dep, bas_c_dep],
+    dependencies: [wx_dep, threads_dep, bas_c_dep, fdmux_dep],
     install: true,
     install_dir: bindir,
 )

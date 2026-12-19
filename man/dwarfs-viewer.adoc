@@ -14,25 +14,35 @@ dwarfs-viewer - native wxWidgets GUI viewer for DwarFS filesystem images
 
 == DESCRIPTION
 
-*dwarfs-viewer* is a native wxWidgets desktop application for inspecting and
-browsing DwarFS filesystem images (`.dwarfs`, `.dwfs`, `.dw`).
+*dwarfs-viewer* is a native wxWidgets desktop application and the default
+handler for DwarFS filesystem images (`.dwarfs`, `.dwfs`, `.dw`). Opening an
+image automatically FUSE-mounts it at its sibling directory via *dwarfs*(1),
+and closing the viewer automatically unmounts it and removes the empty mount
+directory.
 
 It provides three toolbar-switched tabs:
 
+*Browse* (default):: A Nemo-inspired read-only file browser with a collapsible
+directory tree (`F9`) and a file list supporting *Icon* (`Ctrl+1`), *List*
+(`Ctrl+2`), and *Compact* (`Ctrl+3`) view modes. Includes Back/Forward/Up/Root
+navigation history, editable location bar (`Ctrl+L`), local and recursive
+search/filter (`Ctrl+F`), hidden-file toggle (`Ctrl+H`), sorting (Name, Size,
+Type, Modified, Folders First), multi-select, Copy (`Ctrl+C`), Copy Path
+(`Ctrl+Shift+C`), Extract/Copy To..., Open in System File Manager, Open in
+Terminal, and a read-only Properties dialog (`Alt+Return`).
+
 *Metadata*:: Displays JSON metadata from *dwarfsck*(1).
 
-*Content*:: FUSE-mounts the image at its sibling directory via *dwarfs*(1)
-and browses directories and files.
-
 *Integrity*:: Streams block integrity verification from
-`dwarfsck --check-integrity -v` with progress and status reporting.
+`dwarfsck --check-integrity -v` with *libfdmux*-separated colored `stdout` and
+`stderr`, progress bar, and stop control.
 
 == OPTIONS
 
 *--tab* _TAB_, *--tab*=_TAB_::
-Select initial tab: `metadata`, `content` (or `navigator`), or `integrity`
-(or `fsck`). When `integrity` is selected with an _IMAGE_, the check starts
-automatically.
+Select initial tab: `browse` (or `content`/`navigator`), `metadata`, or
+`integrity` (or `fsck`). When `integrity` is selected with an _IMAGE_, the
+check starts automatically.
 
 *-h*, *--help*:: Show help and exit.
 

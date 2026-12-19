@@ -7,6 +7,8 @@
 #ifndef DWARFS_GUI_ARCHIVER_FRAME_HPP
 #define DWARFS_GUI_ARCHIVER_FRAME_HPP
 
+#include "process.hpp"
+
 #include <wx/frame.h>
 #include <wx/timer.h>
 
@@ -18,6 +20,7 @@
 
 class wxButton;
 class wxCheckBox;
+class wxGauge;
 class wxListBox;
 class wxSpinCtrl;
 class wxStaticText;
@@ -26,7 +29,7 @@ class wxToolBar;
 
 namespace dwarfs_gui {
 
-class ProgressDialog;
+class OutputDialog;
 
 enum ArchiverMode {
     MODE_ARCHIVE = 0,
@@ -39,8 +42,9 @@ struct ArchiverLaunchOptions {
     std::vector<std::string> sources;
     std::string output;
     bool auto_start = false;
-    bool open_viewer = true;
-    bool quit_on_done = false;
+    bool keep_open = false;
+    bool open_folder_override = false;
+    bool open_folder_value = false;
     int *exit_code_out = nullptr;
 };
 
@@ -60,9 +64,11 @@ class ArchiverFrame : public wxFrame {
     void add_files();
     void remove_selected_source();
     void browse_output();
-    void show_progress_dialog();
-    void emit_ui_line(const std::string &line);
+    void show_output_dialog();
+    void open_output_location();
+    void emit_ui_line(StreamChannel channel, const std::string &line);
     void start_job();
+    void toggle_pause();
     void cancel_job();
 
     int run_mkdwarfs(const std::string &input_dir, const std::string &input_list_file,
@@ -88,22 +94,31 @@ class ArchiverFrame : public wxFrame {
     wxSpinCtrl *m_level_spin = nullptr;
     wxStaticText *m_map_user_label = nullptr;
     wxTextCtrl *m_map_user_ctrl = nullptr;
-    wxCheckBox *m_open_viewer_cb = nullptr;
+    wxCheckBox *m_open_folder_cb = nullptr;
+    wxCheckBox *m_keep_open_cb = nullptr;
+    wxGauge *m_gauge = nullptr;
+    wxStaticText *m_percent_label = nullptr;
+    wxStaticText *m_last_line_label = nullptr;
     wxButton *m_start_btn = nullptr;
+    wxButton *m_pause_btn = nullptr;
     wxButton *m_cancel_btn = nullptr;
-    wxButton *m_progress_btn = nullptr;
-    wxStaticText *m_status_label = nullptr;
-    wxTextCtrl *m_log = nullptr;
-    ProgressDialog *m_progress_dlg = nullptr;
+    wxButton *m_output_btn = nullptr;
+    wxButton *m_open_folder_btn = nullptr;
+    OutputDialog *m_output_dlg = nullptr;
     wxTimer m_pulse_timer;
 
     std::vector<std::string> m_sources;
-    bool m_quit_on_done = false;
+    std::string m_last_output;
+    ArchiverMode m_last_job_mode = MODE_ARCHIVE;
+    bool m_has_percent = false;
+    bool m_open_folder_override = false;
+    bool m_open_folder_override_val = false;
     int m_last_exit_code = 0;
     int *m_exit_code_out = nullptr;
     std::atomic<bool> m_alive{true};
     std::atomic<bool> m_running{false};
-    std::atomic<pid_t> m_child_pid{0};
+    std::atomic<bool> m_paused{false};
+    std::atomic<pid_t> m_child_pgid{0};
     std::thread m_job_thread;
 };
 

@@ -152,6 +152,7 @@ static int cmd_unarchive(int argc, char **argv) {
     av[i++] = "dwarfs-archiver";
     av[i++] = "--mode";
     av[i++] = "unarchive";
+    av[i++] = "--auto-start";
     av[i++] = argv[0];
     av[i] = NULL;
     return spawn_detached(av) == 0 ? 0 : 1;

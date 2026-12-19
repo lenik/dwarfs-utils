@@ -7,28 +7,96 @@
 #include "viewer_frame.hpp"
 
 #include "process.hpp"
+#include "properties_dialog.hpp"
 
 extern "C" {
 #include "paths.h"
 }
 
 #include <wx/button.h>
+#include <wx/dirdlg.h>
 #include <wx/gauge.h>
 #include <wx/listctrl.h>
+#include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/notebook.h>
+#include <wx/settings.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
+#include <wx/toolbar.h>
 
-#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <limits.h>
-#include <signal.h>
 
 namespace fs = std::filesystem;
 
 namespace dwarfs_gui {
+
+void ViewerFrame::open_image(const std::string &path, bool auto_integrity) {
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec)) {
+        wxMessageBox(wxString::Format("Not a regular file: %s", wxString::FromUTF8(path)), "Error",
+                     wxOK | wxICON_ERROR, this);
+        return;
+    }
+
+    if (!m_mount_path.empty() && m_image != fs::absolute(path, ec).string()) {
+        unmount_current(true);
+    }
+
+    m_image = fs::absolute(path, ec).string();
+    m_cwd.clear();
+    m_history.clear();
+    m_history_pos = -1;
+    m_meta_loaded = false;
+
+    char sib[PATH_MAX];
+    if (sibling_mount_path(m_image.c_str(), sib, sizeof(sib)) == 0 && is_dwarfs_mount_dir(sib)) {
+        m_mount_path = sib;
+    } else {
+        m_mount_path.clear();
+    }
+
+    SetTitle(wxString("DwarFS Viewer - ") +
+             wxString::FromUTF8(fs::path(m_image).filename().string()));
+    SetStatusText(wxString::FromUTF8(m_image), 1);
+
+    m_integrity_log->SetValue("Click 'Run dwarfsck --check-integrity' to verify all blocks.");
+    m_integrity_status->SetLabel("Idle");
+    m_integrity_gauge->SetValue(0);
+
+    // Auto-mount on open so the image is immediately browsable
+    if (ensure_mounted()) {
+        init_tree();
+        navigate_to("", true);
+    }
+    update_mount_ui();
+
+    int sel = m_notebook->GetSelection();
+    if (sel == 1) {
+        load_metadata();
+    } else if (auto_integrity && sel == 2) {
+        start_integrity();
+    }
+}
+
+void ViewerFrame::update_mount_ui() {
+    bool has_img = !m_image.empty();
+    bool mounted = !m_mount_path.empty() && is_dwarfs_mount_dir(m_mount_path.c_str());
+    if (!mounted) {
+        m_mount_path.clear();
+    }
+    m_toolbar->EnableTool(wxID_HIGHEST + 5, has_img && !mounted); // ID_MOUNT
+    m_toolbar->EnableTool(wxID_HIGHEST + 6, has_img && mounted);  // ID_UNMOUNT
+    m_toolbar->EnableTool(wxID_HIGHEST + 7, has_img);             // ID_REFRESH
+    m_integrity_run_btn->Enable(has_img && !m_integrity_running.load());
+    if (mounted) {
+        SetStatusText(wxString("Mounted: ") + wxString::FromUTF8(m_mount_path), 2);
+    } else {
+        SetStatusText("Unmounted", 2);
+    }
+}
 
 void ViewerFrame::load_metadata() {
     if (m_image.empty()) {
@@ -105,8 +173,8 @@ bool ViewerFrame::ensure_mounted() {
         return false;
     }
 
-    for (int i = 0; i < 30; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    for (int i = 0; i < 40; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(75));
         if (is_dwarfs_mount_dir(sib)) {
             m_mount_path = sib;
             update_mount_ui();
@@ -122,101 +190,52 @@ bool ViewerFrame::ensure_mounted() {
     return false;
 }
 
+void ViewerFrame::unmount_current(bool silent) {
+    if (m_mount_path.empty()) {
+        return;
+    }
+    std::string mp = m_mount_path;
+    if (!is_dwarfs_mount_dir(mp.c_str())) {
+        m_mount_path.clear();
+        return;
+    }
+    std::string out, err;
+    int rc = run_capture({"fusermount3", "-u", mp}, out, err);
+    if (rc != 0) {
+        rc = run_capture({"fusermount", "-u", mp}, out, err);
+    }
+    if (rc != 0) {
+        if (!silent) {
+            wxMessageBox(wxString::Format("Unmount failed:\n%s",
+                                          wxString::FromUTF8(err.empty() ? out : err)),
+                         "Unmount Error", wxOK | wxICON_ERROR, this);
+        }
+        return;
+    }
+    std::error_code ec;
+    fs::remove(mp, ec);
+    m_mount_path.clear();
+    m_cwd.clear();
+    m_entries.clear();
+    if (!silent) {
+        m_dir_tree->DeleteAllItems();
+        m_file_list->DeleteAllItems();
+        m_location_bar->SetValue("/");
+        update_nav_buttons();
+        update_selection_status();
+        update_mount_ui();
+    }
+}
+
 void ViewerFrame::do_mount() {
-    if (ensure_mounted() && m_notebook->GetSelection() == 1) {
-        load_directory(m_cwd);
+    if (ensure_mounted()) {
+        init_tree();
+        navigate_to(m_cwd, false);
     }
 }
 
 void ViewerFrame::do_unmount() {
-    if (m_mount_path.empty()) {
-        return;
-    }
-    std::string out, err;
-    int rc = run_capture({"fusermount3", "-u", m_mount_path}, out, err);
-    if (rc != 0) {
-        rc = run_capture({"fusermount", "-u", m_mount_path}, out, err);
-    }
-    if (rc != 0) {
-        wxMessageBox(
-            wxString::Format("Unmount failed:\n%s", wxString::FromUTF8(err.empty() ? out : err)),
-            "Unmount Error", wxOK | wxICON_ERROR, this);
-        return;
-    }
-    std::error_code ec;
-    fs::remove(m_mount_path, ec);
-    m_mount_path.clear();
-    m_cwd.clear();
-    m_entries.clear();
-    m_dir_list->DeleteAllItems();
-    m_nav_path->SetValue("");
-    m_nav_up_btn->Enable(false);
-    update_mount_ui();
-}
-
-void ViewerFrame::load_directory(const std::string &rel) {
-    if (m_mount_path.empty() && !ensure_mounted()) {
-        return;
-    }
-    fs::path target = rel.empty() ? fs::path(m_mount_path) : (fs::path(m_mount_path) / rel);
-    std::error_code ec;
-    std::vector<DirEntry> list;
-    for (const auto &it : fs::directory_iterator(target, ec)) {
-        std::error_code mec;
-        auto st = it.symlink_status(mec);
-        bool is_link = fs::is_symlink(st);
-        bool is_dir = it.is_directory(mec);
-        unsigned long long sz = 0;
-        if (!is_dir && !is_link) {
-            sz = static_cast<unsigned long long>(it.file_size(mec));
-        }
-        fs::path rel_p = fs::relative(it.path(), m_mount_path, mec);
-        list.push_back(DirEntry{
-            it.path().filename().string(),
-            rel_p.string(),
-            is_dir,
-            is_link,
-            sz,
-        });
-    }
-    if (ec) {
-        wxMessageBox(wxString::Format("Cannot read directory %s: %s",
-                                      wxString::FromUTF8(target.string()),
-                                      wxString::FromUTF8(ec.message())),
-                     "Navigation Error", wxOK | wxICON_ERROR, this);
-        return;
-    }
-
-    std::sort(list.begin(), list.end(), [](const DirEntry &a, const DirEntry &b) {
-        if (a.is_dir != b.is_dir) {
-            return a.is_dir > b.is_dir;
-        }
-        return a.name < b.name;
-    });
-
-    m_cwd = rel;
-    m_entries = std::move(list);
-    m_nav_path->SetValue(wxString::FromUTF8(target.string()));
-    m_nav_up_btn->Enable(!m_cwd.empty());
-
-    m_dir_list->Freeze();
-    m_dir_list->DeleteAllItems();
-    for (size_t i = 0; i < m_entries.size(); ++i) {
-        const auto &e = m_entries[i];
-        long row = m_dir_list->InsertItem(static_cast<long>(i), wxString::FromUTF8(e.name));
-        m_dir_list->SetItem(row, 1, e.is_dir ? "DIR" : (e.is_symlink ? "LINK" : "FILE"));
-        m_dir_list->SetItem(row, 2, e.is_dir ? "" : wxString::FromUTF8(format_bytes(e.size)));
-    }
-    m_dir_list->Thaw();
-}
-
-void ViewerFrame::nav_up() {
-    if (m_cwd.empty()) {
-        return;
-    }
-    fs::path p(m_cwd);
-    fs::path parent = p.parent_path();
-    load_directory(parent == "." ? "" : parent.string());
+    unmount_current(false);
 }
 
 void ViewerFrame::start_integrity() {
@@ -232,23 +251,28 @@ void ViewerFrame::start_integrity() {
     m_integrity_status->SetLabel("Checking integrity...");
     m_integrity_status->SetForegroundColour(wxNullColour);
     m_integrity_log->Clear();
+    m_integrity_log->SetDefaultStyle(wxTextAttr(wxColour(25, 95, 180)));
     m_integrity_log->AppendText(
         wxString::Format("$ dwarfsck -i %s --check-integrity -v\n", wxString::FromUTF8(m_image)));
     m_pulse_timer.Start(120);
 
     std::string img = m_image;
     m_integrity_thread = std::thread([this, img]() {
-        int rc = run_streaming(
+        int rc = run_streaming_muxed(
             {"dwarfsck", "-i", img, "--check-integrity", "-v"},
-            [this](const std::string &line) {
+            [this](StreamChannel ch, const std::string &line) {
                 if (!m_alive.load()) {
                     return;
                 }
-                CallAfter([this, line]() {
+                CallAfter([this, ch, line]() {
+                    wxColour color = (ch == StreamChannel::Stderr)
+                                         ? wxColour(185, 30, 30)
+                                         : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
+                    m_integrity_log->SetDefaultStyle(wxTextAttr(color));
                     m_integrity_log->AppendText(wxString::FromUTF8(line + "\n"));
                 });
             },
-            &m_integrity_pid);
+            &m_integrity_pgid);
 
         if (!m_alive.load()) {
             return;
@@ -272,10 +296,135 @@ void ViewerFrame::start_integrity() {
 }
 
 void ViewerFrame::stop_integrity() {
-    pid_t pid = m_integrity_pid.load();
-    if (pid > 0) {
-        kill(pid, SIGTERM);
+    cancel_process_group(m_integrity_pgid.load());
+}
+
+void ViewerFrame::extract_selected_to() {
+    auto sel = selected_entries();
+    if (sel.empty()) {
+        return;
     }
+    wxDirDialog dlg(this, "Extract / Copy Selected Items To...", "",
+                    wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
+    if (dlg.ShowModal() != wxID_OK) {
+        return;
+    }
+    fs::path dest_root(dlg.GetPath().ToUTF8().data());
+    std::error_code ec;
+    for (const auto &e : sel) {
+        fs::path dst = dest_root / e.name;
+        fs::copy(e.full_path, dst,
+                 fs::copy_options::recursive | fs::copy_options::overwrite_existing |
+                     fs::copy_options::copy_symlinks,
+                 ec);
+        if (ec) {
+            wxMessageBox(wxString::Format("Failed to copy %s: %s", wxString::FromUTF8(e.name),
+                                          wxString::FromUTF8(ec.message())),
+                         "Extract Error", wxOK | wxICON_ERROR, this);
+            return;
+        }
+    }
+    SetStatusText("Extracted to " + dlg.GetPath(), 0);
+}
+
+void ViewerFrame::show_selected_properties() {
+    if (m_mount_path.empty()) {
+        return;
+    }
+    auto sel = selected_entries();
+    std::string full = m_cwd.empty() ? m_mount_path : (fs::path(m_mount_path) / m_cwd).string();
+    std::string rel = m_cwd;
+    if (!sel.empty()) {
+        full = sel[0].full_path;
+        rel = sel[0].rel_path;
+    }
+    PropertiesDialog dlg(this, full, rel);
+    dlg.ShowModal();
+}
+
+void ViewerFrame::open_current_in_fm() {
+    if (m_mount_path.empty()) {
+        return;
+    }
+    auto sel = selected_entries();
+    if (!sel.empty() && !sel[0].is_dir) {
+        reveal_in_file_manager(sel[0].full_path);
+    } else if (!sel.empty() && sel[0].is_dir) {
+        open_folder_in_file_manager(sel[0].full_path);
+    } else {
+        fs::path p = m_cwd.empty() ? fs::path(m_mount_path) : (fs::path(m_mount_path) / m_cwd);
+        open_folder_in_file_manager(p.string());
+    }
+}
+
+void ViewerFrame::open_current_in_terminal() {
+    if (m_mount_path.empty()) {
+        return;
+    }
+    auto sel = selected_entries();
+    fs::path dir = m_cwd.empty() ? fs::path(m_mount_path) : (fs::path(m_mount_path) / m_cwd);
+    if (!sel.empty() && sel[0].is_dir) {
+        dir = sel[0].full_path;
+    }
+    open_in_terminal(dir.string());
+}
+
+void ViewerFrame::show_list_context_menu(const wxPoint &pos) {
+    if (m_mount_path.empty()) {
+        return;
+    }
+    auto sel = selected_entries();
+    wxMenu menu;
+    enum {
+        CTX_OPEN = 1,
+        CTX_EXTRACT,
+        CTX_COPY,
+        CTX_COPY_PATH,
+        CTX_OPEN_FM,
+        CTX_OPEN_TERM,
+        CTX_PROPS,
+    };
+    if (!sel.empty()) {
+        menu.Append(CTX_OPEN, "&Open");
+        menu.Append(CTX_EXTRACT, "&Extract / Copy To...");
+        menu.AppendSeparator();
+        menu.Append(CTX_COPY, "&Copy\tCtrl+C");
+        menu.Append(CTX_COPY_PATH, "Copy &Path");
+        menu.AppendSeparator();
+    }
+    menu.Append(CTX_OPEN_FM, "Open in System &File Manager");
+    menu.Append(CTX_OPEN_TERM, "Open in &Terminal");
+    menu.AppendSeparator();
+    menu.Append(CTX_PROPS, "&Properties\tAlt+Return");
+
+    menu.Bind(wxEVT_MENU, [this](wxCommandEvent &ev) {
+        switch (ev.GetId()) {
+        case CTX_OPEN:
+            open_selected();
+            break;
+        case CTX_EXTRACT:
+            extract_selected_to();
+            break;
+        case CTX_COPY:
+            copy_selected_files();
+            break;
+        case CTX_COPY_PATH:
+            copy_selected_paths();
+            break;
+        case CTX_OPEN_FM:
+            open_current_in_fm();
+            break;
+        case CTX_OPEN_TERM:
+            open_current_in_terminal();
+            break;
+        case CTX_PROPS:
+            show_selected_properties();
+            break;
+        default:
+            break;
+        }
+    });
+    m_file_list->PopupMenu(&menu, pos);
 }
 
 } // namespace dwarfs_gui

@@ -8,6 +8,7 @@ Build-Depends:
  ninja-build,
  pkgconf,
  libbas-c-dev,
+ libfdmux-dev,
  asciidoctor,
  libwxgtk3.2-dev,
  libcaja-extension-dev,

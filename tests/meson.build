@@ -15,6 +15,7 @@ process_test = executable(
         '../src/gui/process.cpp',
     ],
     include_directories: include_directories('../src'),
+    dependencies: [fdmux_dep],
     install: false,
 )
 

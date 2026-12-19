@@ -12,6 +12,15 @@ dwarfs-utils (0.2.0) unstable; urgency=medium
     help/--version exit code (0 without X11), fix -o multi-input exit
     code in converter scripts, and make Nemo/Caja RMB menus mount-aware
     with expanded archive extensions.
+  * dwarfs-archiver: inline progress bar with Pause/Resume/Cancel,
+    clickable last-line status, libfdmux colored stdout/stderr
+    OutputDialog, auto-start Unarchive, open containing/extracted folder
+    via FileManager1, and auto-exit unless Keep open is checked.
+  * dwarfs-viewer: default .dwarfs handler with auto-mount on open and
+    auto-unmount on exit; Nemo-grade read-only browser with DirTree +
+    FileList (Icon/List/Compact), navigation history, location bar,
+    search, sort, hidden toggle, copy/extract/terminal/FM actions, and
+    Properties dialog.
 
  -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 18 Dec 2026 22:28:08 +0800
 

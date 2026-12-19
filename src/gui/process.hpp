@@ -15,6 +15,12 @@
 
 namespace dwarfs_gui {
 
+enum class StreamChannel {
+    Info = 0,
+    Stdout = 1,
+    Stderr = 2,
+};
+
 // Strip ANSI CSI escape sequences and carriage returns from process output.
 std::string strip_ansi(const std::string &s);
 
@@ -26,14 +32,34 @@ int run_capture(const std::vector<std::string> &argv, std::string &out_stdout,
                 std::string &out_stderr);
 
 // Run argv synchronously with merged stdout/stderr streamed line-by-line.
-// If child_pid is provided, stores the running PID while active (and resets to 0).
-// Returns exit code (or -1).
 int run_streaming(const std::vector<std::string> &argv,
                   const std::function<void(const std::string &)> &on_line,
                   std::atomic<pid_t> *child_pid = nullptr);
 
+// Run argv synchronously via libfdmux, preserving write order and distinguishing
+// stdout (StreamChannel::Stdout) from stderr (StreamChannel::Stderr).
+// Stores the child process group ID in child_pgid while active so callers can
+// pause (SIGSTOP), resume (SIGCONT), or cancel (SIGTERM) the whole job group.
+int run_streaming_muxed(const std::vector<std::string> &argv,
+                        const std::function<void(StreamChannel, const std::string &)> &on_line,
+                        std::atomic<pid_t> *child_pgid = nullptr);
+
+// Process-group job control helpers (no-op if pgid <= 0).
+void pause_process_group(pid_t pgid);
+void resume_process_group(pid_t pgid);
+void cancel_process_group(pid_t pgid);
+
 // Spawn a detached background process (setsid + execvp). Returns true on fork ok.
 bool spawn_detached(const std::vector<std::string> &argv);
+
+// Open containing directory in the system file manager and select/highlight file_path.
+bool reveal_in_file_manager(const std::string &file_path);
+
+// Open directory in the system file manager.
+bool open_folder_in_file_manager(const std::string &dir_path);
+
+// Open a terminal emulator at dir_path.
+bool open_in_terminal(const std::string &dir_path);
 
 // Format a byte count into a human-readable string.
 std::string format_bytes(unsigned long long bytes);
