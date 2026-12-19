@@ -1,0 +1,131 @@
+# German translations for dwarfs-utils.
+# Copyright (C) 2026 Lenik
+# This file is distributed under the same license as the dwarfs-utils package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dwarfs-utils\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 11:35+0800\n"
+"PO-Revision-Date: 2026-12-19 11:36+0800\n"
+"Last-Translator: Lenik <dwarfs-utils@bodz.net>\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/dwarfs-fm.c:33
+msgid ""
+"Usage: dwarfs-fm <command> [PATH]...\n"
+"File-manager helper for DwarFS images and archives.\n"
+"\n"
+"Commands:\n"
+"  open PATH              Open image in dwarfs-viewer\n"
+"  archive [PATH...]      Create archive (dwarfs-archiver)\n"
+"  unarchive PATH         Extract image (dwarfs-archiver)\n"
+"  check PATH             Integrity check in viewer\n"
+"  convert PATH           Convert other archive to DwarFS\n"
+"  mount PATH             FUSE-mount image at sibling dir\n"
+"  unmount PATH           Unmount sibling dir or mount dir\n"
+msgstr ""
+"Verwendung: dwarfs-fm <Befehl> [PFAD]...\n"
+"Dateimanager-Hilfsprogramm für DwarFS-Abbilder und -Archive.\n"
+"\n"
+"Befehle:\n"
+"  open PFAD              Abbild in dwarfs-viewer öffnen\n"
+"  archive [PFAD...]      Archiv erstellen (dwarfs-archiver)\n"
+"  unarchive PFAD         Abbild entpacken (dwarfs-archiver)\n"
+"  check PFAD             Integritätsprüfung im Betrachter\n"
+"  convert PFAD           Anderes Archiv in DwarFS umwandeln\n"
+"  mount PFAD             Abbild per FUSE im Nachbarordner einhängen\n"
+"  unmount PFAD           Nachbar- oder Einhängeordner aushängen\n"
+
+#: src/dwarfs-fm.c:46
+msgid "repeat for more verbose loggings\n"
+msgstr "für ausführlichere Protokollierung wiederholen\n"
+
+#: src/dwarfs-fm.c:48
+msgid "show less logging messages\n"
+msgstr "weniger Protokollmeldungen anzeigen\n"
+
+#: src/dwarfs-fm.c:50
+msgid "display this help and exit\n"
+msgstr "diese Hilfe anzeigen und beenden\n"
+
+#: src/dwarfs-fm.c:52
+msgid "output version information and exit\n"
+msgstr "Versionsinformationen ausgeben und beenden\n"
+
+#: src/dwarfs-fm.c:308
+#, c-format
+msgid "Copyright (C) %d %s\n"
+msgstr "Urheberrecht (C) %d %s\n"
+
+#: src/dwarfs-fm.c:309
+msgid "License AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+msgstr "Lizenz AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+
+#: src/plugins/caja/caja-dwarfs.c:198 src/plugins/nemo/nemo-dwarfs.c:205
+msgid "DwarFS"
+msgstr "DwarFS"
+
+#: src/plugins/caja/caja-dwarfs.c:198 src/plugins/nemo/nemo-dwarfs.c:205
+msgid "DwarFS tools"
+msgstr "DwarFS-Werkzeuge"
+
+#: src/plugins/caja/caja-dwarfs.c:203 src/plugins/nemo/nemo-dwarfs.c:210
+msgid "Open"
+msgstr "Öffnen"
+
+#: src/plugins/caja/caja-dwarfs.c:204 src/plugins/nemo/nemo-dwarfs.c:211
+msgid "Open in DwarFS Viewer"
+msgstr "Im DwarFS-Betrachter öffnen"
+
+#: src/plugins/caja/caja-dwarfs.c:206 src/plugins/nemo/nemo-dwarfs.c:213
+msgid "Unarchive"
+msgstr "Entpacken"
+
+#: src/plugins/caja/caja-dwarfs.c:207 src/plugins/nemo/nemo-dwarfs.c:214
+msgid "Extract DwarFS image"
+msgstr "DwarFS-Abbild entpacken"
+
+#: src/plugins/caja/caja-dwarfs.c:209 src/plugins/nemo/nemo-dwarfs.c:216
+msgid "Check integrity"
+msgstr "Integrität prüfen"
+
+#: src/plugins/caja/caja-dwarfs.c:210 src/plugins/nemo/nemo-dwarfs.c:217
+msgid "Verify image integrity"
+msgstr "Abbild-Integrität überprüfen"
+
+#: src/plugins/caja/caja-dwarfs.c:214 src/plugins/nemo/nemo-dwarfs.c:221
+msgid "Mount"
+msgstr "Einhängen"
+
+#: src/plugins/caja/caja-dwarfs.c:215 src/plugins/nemo/nemo-dwarfs.c:222
+msgid "FUSE-mount at sibling directory"
+msgstr "Per FUSE im Nachbarverzeichnis einhängen"
+
+#: src/plugins/caja/caja-dwarfs.c:221 src/plugins/nemo/nemo-dwarfs.c:228
+msgid "Unmount"
+msgstr "Aushängen"
+
+#: src/plugins/caja/caja-dwarfs.c:222 src/plugins/nemo/nemo-dwarfs.c:229
+msgid "Unmount sibling/mount directory"
+msgstr "Nachbar- oder Einhängeverzeichnis aushängen"
+
+#: src/plugins/caja/caja-dwarfs.c:226 src/plugins/nemo/nemo-dwarfs.c:233
+msgid "Archive"
+msgstr "Archivieren"
+
+#: src/plugins/caja/caja-dwarfs.c:227 src/plugins/nemo/nemo-dwarfs.c:234
+msgid "Create DwarFS image"
+msgstr "DwarFS-Abbild erstellen"
+
+#: src/plugins/caja/caja-dwarfs.c:232 src/plugins/nemo/nemo-dwarfs.c:239
+msgid "Convert to DwarFS"
+msgstr "In DwarFS umwandeln"
+
+#: src/plugins/caja/caja-dwarfs.c:233 src/plugins/nemo/nemo-dwarfs.c:240
+msgid "Convert archive to DwarFS"
+msgstr "Archiv in DwarFS umwandeln"

@@ -1,0 +1,131 @@
+# Korean translations for dwarfs-utils.
+# Copyright (C) 2026 Lenik
+# This file is distributed under the same license as the dwarfs-utils package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dwarfs-utils\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 11:35+0800\n"
+"PO-Revision-Date: 2026-12-19 11:36+0800\n"
+"Last-Translator: Lenik <dwarfs-utils@bodz.net>\n"
+"Language-Team: Korean\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/dwarfs-fm.c:33
+msgid ""
+"Usage: dwarfs-fm <command> [PATH]...\n"
+"File-manager helper for DwarFS images and archives.\n"
+"\n"
+"Commands:\n"
+"  open PATH              Open image in dwarfs-viewer\n"
+"  archive [PATH...]      Create archive (dwarfs-archiver)\n"
+"  unarchive PATH         Extract image (dwarfs-archiver)\n"
+"  check PATH             Integrity check in viewer\n"
+"  convert PATH           Convert other archive to DwarFS\n"
+"  mount PATH             FUSE-mount image at sibling dir\n"
+"  unmount PATH           Unmount sibling dir or mount dir\n"
+msgstr ""
+"사용법: dwarfs-fm <명령> [경로]...\n"
+"DwarFS 이미지 및 아카이브용 파일 관리자 도우미.\n"
+"\n"
+"명령:\n"
+"  open 경로              dwarfs-viewer에서 이미지 열기\n"
+"  archive [경로...]      아카이브 생성 (dwarfs-archiver)\n"
+"  unarchive 경로         이미지 압축 해제 (dwarfs-archiver)\n"
+"  check 경로             뷰어에서 무결성 검사\n"
+"  convert 경로           다른 아카이브를 DwarFS로 변환\n"
+"  mount 경로             같은 위치의 디렉터리에 FUSE 마운트\n"
+"  unmount 경로           같은 위치 또는 마운트 디렉터리 마운트 해제\n"
+
+#: src/dwarfs-fm.c:46
+msgid "repeat for more verbose loggings\n"
+msgstr "반복 지정하면 더 자세한 로그를 출력합니다\n"
+
+#: src/dwarfs-fm.c:48
+msgid "show less logging messages\n"
+msgstr "로그 메시지를 줄여서 표시합니다\n"
+
+#: src/dwarfs-fm.c:50
+msgid "display this help and exit\n"
+msgstr "이 도움말을 표시하고 종료합니다\n"
+
+#: src/dwarfs-fm.c:52
+msgid "output version information and exit\n"
+msgstr "버전 정보를 출력하고 종료합니다\n"
+
+#: src/dwarfs-fm.c:308
+#, c-format
+msgid "Copyright (C) %d %s\n"
+msgstr "저작권 (C) %d %s\n"
+
+#: src/dwarfs-fm.c:309
+msgid "License AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+msgstr "라이선스 AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+
+#: src/plugins/caja/caja-dwarfs.c:198 src/plugins/nemo/nemo-dwarfs.c:205
+msgid "DwarFS"
+msgstr "DwarFS"
+
+#: src/plugins/caja/caja-dwarfs.c:198 src/plugins/nemo/nemo-dwarfs.c:205
+msgid "DwarFS tools"
+msgstr "DwarFS 도구"
+
+#: src/plugins/caja/caja-dwarfs.c:203 src/plugins/nemo/nemo-dwarfs.c:210
+msgid "Open"
+msgstr "열기"
+
+#: src/plugins/caja/caja-dwarfs.c:204 src/plugins/nemo/nemo-dwarfs.c:211
+msgid "Open in DwarFS Viewer"
+msgstr "DwarFS 뷰어에서 열기"
+
+#: src/plugins/caja/caja-dwarfs.c:206 src/plugins/nemo/nemo-dwarfs.c:213
+msgid "Unarchive"
+msgstr "압축 해제"
+
+#: src/plugins/caja/caja-dwarfs.c:207 src/plugins/nemo/nemo-dwarfs.c:214
+msgid "Extract DwarFS image"
+msgstr "DwarFS 이미지 압축 해제"
+
+#: src/plugins/caja/caja-dwarfs.c:209 src/plugins/nemo/nemo-dwarfs.c:216
+msgid "Check integrity"
+msgstr "무결성 검사"
+
+#: src/plugins/caja/caja-dwarfs.c:210 src/plugins/nemo/nemo-dwarfs.c:217
+msgid "Verify image integrity"
+msgstr "이미지 무결성 확인"
+
+#: src/plugins/caja/caja-dwarfs.c:214 src/plugins/nemo/nemo-dwarfs.c:221
+msgid "Mount"
+msgstr "마운트"
+
+#: src/plugins/caja/caja-dwarfs.c:215 src/plugins/nemo/nemo-dwarfs.c:222
+msgid "FUSE-mount at sibling directory"
+msgstr "같은 위치의 디렉터리에 FUSE 마운트"
+
+#: src/plugins/caja/caja-dwarfs.c:221 src/plugins/nemo/nemo-dwarfs.c:228
+msgid "Unmount"
+msgstr "마운트 해제"
+
+#: src/plugins/caja/caja-dwarfs.c:222 src/plugins/nemo/nemo-dwarfs.c:229
+msgid "Unmount sibling/mount directory"
+msgstr "같은 위치 또는 마운트 디렉터리 마운트 해제"
+
+#: src/plugins/caja/caja-dwarfs.c:226 src/plugins/nemo/nemo-dwarfs.c:233
+msgid "Archive"
+msgstr "압축"
+
+#: src/plugins/caja/caja-dwarfs.c:227 src/plugins/nemo/nemo-dwarfs.c:234
+msgid "Create DwarFS image"
+msgstr "DwarFS 이미지 생성"
+
+#: src/plugins/caja/caja-dwarfs.c:232 src/plugins/nemo/nemo-dwarfs.c:239
+msgid "Convert to DwarFS"
+msgstr "DwarFS로 변환"
+
+#: src/plugins/caja/caja-dwarfs.c:233 src/plugins/nemo/nemo-dwarfs.c:240
+msgid "Convert archive to DwarFS"
+msgstr "아카이브를 DwarFS로 변환"

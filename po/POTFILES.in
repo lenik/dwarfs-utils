@@ -1,0 +1,3 @@
+src/dwarfs-fm.c
+src/plugins/caja/caja-dwarfs.c
+src/plugins/nemo/nemo-dwarfs.c

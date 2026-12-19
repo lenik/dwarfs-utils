@@ -198,6 +198,7 @@ install_data(
     install_dir: pkgdocdir,
 )
 
+subdir('po')
 subdir('tests')
 
 puffs = [

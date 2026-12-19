@@ -1,0 +1,131 @@
+# Japanese translations for dwarfs-utils.
+# Copyright (C) 2026 Lenik
+# This file is distributed under the same license as the dwarfs-utils package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dwarfs-utils\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 11:35+0800\n"
+"PO-Revision-Date: 2026-12-19 11:36+0800\n"
+"Last-Translator: Lenik <dwarfs-utils@bodz.net>\n"
+"Language-Team: Japanese\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/dwarfs-fm.c:33
+msgid ""
+"Usage: dwarfs-fm <command> [PATH]...\n"
+"File-manager helper for DwarFS images and archives.\n"
+"\n"
+"Commands:\n"
+"  open PATH              Open image in dwarfs-viewer\n"
+"  archive [PATH...]      Create archive (dwarfs-archiver)\n"
+"  unarchive PATH         Extract image (dwarfs-archiver)\n"
+"  check PATH             Integrity check in viewer\n"
+"  convert PATH           Convert other archive to DwarFS\n"
+"  mount PATH             FUSE-mount image at sibling dir\n"
+"  unmount PATH           Unmount sibling dir or mount dir\n"
+msgstr ""
+"使用法: dwarfs-fm <コマンド> [パス]...\n"
+"DwarFS イメージおよびアーカイブ用のファイルマネージャー補助ツール。\n"
+"\n"
+"コマンド:\n"
+"  open パス              dwarfs-viewer でイメージを開く\n"
+"  archive [パス...]      アーカイブを作成（dwarfs-archiver）\n"
+"  unarchive パス         イメージを展開（dwarfs-archiver）\n"
+"  check パス             ビューアで整合性を検証\n"
+"  convert パス           他のアーカイブを DwarFS に変換\n"
+"  mount パス             同階層のディレクトリに FUSE マウント\n"
+"  unmount パス           同階層またはマウント先ディレクトリをアンマウント\n"
+
+#: src/dwarfs-fm.c:46
+msgid "repeat for more verbose loggings\n"
+msgstr "繰り返し指定するとより詳細なログを出力します\n"
+
+#: src/dwarfs-fm.c:48
+msgid "show less logging messages\n"
+msgstr "ログメッセージの出力を減らします\n"
+
+#: src/dwarfs-fm.c:50
+msgid "display this help and exit\n"
+msgstr "このヘルプを表示して終了します\n"
+
+#: src/dwarfs-fm.c:52
+msgid "output version information and exit\n"
+msgstr "バージョン情報を出力して終了します\n"
+
+#: src/dwarfs-fm.c:308
+#, c-format
+msgid "Copyright (C) %d %s\n"
+msgstr "著作権 (C) %d %s\n"
+
+#: src/dwarfs-fm.c:309
+msgid "License AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+msgstr "ライセンス AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+
+#: src/plugins/caja/caja-dwarfs.c:198 src/plugins/nemo/nemo-dwarfs.c:205
+msgid "DwarFS"
+msgstr "DwarFS"
+
+#: src/plugins/caja/caja-dwarfs.c:198 src/plugins/nemo/nemo-dwarfs.c:205
+msgid "DwarFS tools"
+msgstr "DwarFS ツール"
+
+#: src/plugins/caja/caja-dwarfs.c:203 src/plugins/nemo/nemo-dwarfs.c:210
+msgid "Open"
+msgstr "開く"
+
+#: src/plugins/caja/caja-dwarfs.c:204 src/plugins/nemo/nemo-dwarfs.c:211
+msgid "Open in DwarFS Viewer"
+msgstr "DwarFS ビューアで開く"
+
+#: src/plugins/caja/caja-dwarfs.c:206 src/plugins/nemo/nemo-dwarfs.c:213
+msgid "Unarchive"
+msgstr "展開"
+
+#: src/plugins/caja/caja-dwarfs.c:207 src/plugins/nemo/nemo-dwarfs.c:214
+msgid "Extract DwarFS image"
+msgstr "DwarFS イメージを展開"
+
+#: src/plugins/caja/caja-dwarfs.c:209 src/plugins/nemo/nemo-dwarfs.c:216
+msgid "Check integrity"
+msgstr "整合性を検証"
+
+#: src/plugins/caja/caja-dwarfs.c:210 src/plugins/nemo/nemo-dwarfs.c:217
+msgid "Verify image integrity"
+msgstr "イメージの整合性を確認"
+
+#: src/plugins/caja/caja-dwarfs.c:214 src/plugins/nemo/nemo-dwarfs.c:221
+msgid "Mount"
+msgstr "マウント"
+
+#: src/plugins/caja/caja-dwarfs.c:215 src/plugins/nemo/nemo-dwarfs.c:222
+msgid "FUSE-mount at sibling directory"
+msgstr "同階層のディレクトリに FUSE マウント"
+
+#: src/plugins/caja/caja-dwarfs.c:221 src/plugins/nemo/nemo-dwarfs.c:228
+msgid "Unmount"
+msgstr "アンマウント"
+
+#: src/plugins/caja/caja-dwarfs.c:222 src/plugins/nemo/nemo-dwarfs.c:229
+msgid "Unmount sibling/mount directory"
+msgstr "同階層またはマウント先ディレクトリをアンマウント"
+
+#: src/plugins/caja/caja-dwarfs.c:226 src/plugins/nemo/nemo-dwarfs.c:233
+msgid "Archive"
+msgstr "アーカイブ"
+
+#: src/plugins/caja/caja-dwarfs.c:227 src/plugins/nemo/nemo-dwarfs.c:234
+msgid "Create DwarFS image"
+msgstr "DwarFS イメージを作成"
+
+#: src/plugins/caja/caja-dwarfs.c:232 src/plugins/nemo/nemo-dwarfs.c:239
+msgid "Convert to DwarFS"
+msgstr "DwarFS に変換"
+
+#: src/plugins/caja/caja-dwarfs.c:233 src/plugins/nemo/nemo-dwarfs.c:240
+msgid "Convert archive to DwarFS"
+msgstr "アーカイブを DwarFS に変換"

@@ -21,6 +21,8 @@ dwarfs-utils (0.2.0) unstable; urgency=medium
     FileList (Icon/List/Compact), navigation history, location bar,
     search, sort, hidden toggle, copy/extract/terminal/FM actions, and
     Properties dialog.
+  * Add Tier 1 gettext translations (fr, it, de, es_MX, zh_CN, ja, ko,
+    ar) in po/.
 
  -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 18 Dec 2026 22:28:08 +0800
 

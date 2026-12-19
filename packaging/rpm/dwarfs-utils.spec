@@ -64,6 +64,7 @@ meson install -C build --destdir=%{buildroot}
 %{_mandir}/man1/iso2dw.1*
 %{_mandir}/man1/zip2dw.1*
 %{_datadir}/mime/*
+%{_datadir}/locale/*/LC_MESSAGES/dwarfs-utils.mo
 %{_datadir}/doc/dwarfs-utils/
 
 %changelog
